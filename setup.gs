@@ -1,0 +1,231 @@
+/**
+ * setup.gs — Inisialisasi Database & Safe Migration (Idempoten & Non-Destruktif)
+ * Portal Formulir Dinamis BAN PDM
+ *
+ * Cara penggunaan pertama kali:
+ * 1. Buka Google Sheets target -> Extensions -> Apps Script.
+ * 2. Jalankan fungsi setupDatabase() satu kali dan beri izin akses.
+ * 3. Aman dijalankan berulang kali saat ada pembaruan versi (Safe Migration).
+ */
+
+/**
+ * Menjalankan inisialisasi seluruh sheet inti dan formulir contoh secara aman.
+ * Tidak akan menghapus atau menimpa data pengguna yang sudah ada.
+ */
+function setupDatabase() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('Script ini harus terikat (bound) pada Google Sheets atau gunakan SpreadsheetApp.openById().');
+  }
+
+  var schema = getAppSchema_();
+  var nowStr = formatJakartaTime_(new Date());
+
+  // 1. Safe Migration Tab MasterForm
+  var masterCreatedEmpty = ensureSheetWithHeaders_(
+    ss,
+    schema.SHEETS.MASTER_FORM,
+    schema.HEADERS.MASTER_FORM
+  );
+
+  // 2. Safe Migration Tab PengaturanSistem
+  var settingsCreatedEmpty = ensureSheetWithHeaders_(
+    ss,
+    schema.SHEETS.PENGATURAN,
+    schema.HEADERS.PENGATURAN
+  );
+
+  if (settingsCreatedEmpty) {
+    var settingsSheet = ss.getSheetByName(schema.SHEETS.PENGATURAN);
+    settingsSheet.getRange(2, 1, 3, 3).setValues([
+      ['NamaInstansi', 'BAN PDM', nowStr],
+      ['SubjudulInstansi', 'Portal Formulir & Daftar Hadir Digital', nowStr],
+      ['LogoData', '', nowStr]
+    ]);
+    formatHeaderRow_(settingsSheet, schema.HEADERS.PENGATURAN.length);
+  }
+
+  // 3. Isi 2 Formulir Contoh HANYA jika MasterForm benar-benar masih kosong
+  if (masterCreatedEmpty) {
+    var masterSheet = ss.getSheetByName(schema.SHEETS.MASTER_FORM);
+    var sampleForms = buildDefaultSampleForms_(nowStr);
+
+    for (var i = 0; i < sampleForms.length; i++) {
+      var item = sampleForms[i];
+      masterSheet.appendRow([
+        item.formId,
+        item.judul,
+        item.kategori,
+        item.deskripsi,
+        item.status,
+        item.namaSheetRespon,
+        JSON.stringify(item.kolom),
+        nowStr,
+        nowStr
+      ]);
+
+      // Buat tab respon masing-masing form contoh (tanpa karakter '_')
+      var responHeaders = ['SubmisiId', 'WaktuIsi'];
+      for (var k = 0; k < item.kolom.length; k++) {
+        responHeaders.push(item.kolom[k].label);
+      }
+      ensureSheetWithHeaders_(ss, item.namaSheetRespon, responHeaders);
+    }
+    formatHeaderRow_(masterSheet, schema.HEADERS.MASTER_FORM.length);
+  } else {
+    // Jika MasterForm sudah ada datanya, pastikan setiap tab respon yang terdaftar tetap sinkron
+    syncExistingResponseSheets_(ss);
+  }
+
+  SpreadsheetApp.flush();
+  Logger.log('setupDatabase selesai dengan aman pada: ' + nowStr);
+  return {
+    success: true,
+    message: 'Database Google Sheets berhasil disiapkan dengan aman (Safe Migration).'
+  };
+}
+
+/**
+ * Helper darurat jika Admin lupa PIN: jalankan fungsi ini di Apps Script Editor
+ * untuk mereset PIN Admin sehingga dapat dibuat ulang melalui halaman Panel Admin.
+ */
+function resetPinAdmin() {
+  var props = PropertiesService.getScriptProperties();
+  props.deleteProperty('ADMIN_PIN_HASH');
+  props.deleteProperty('ADMIN_PIN_SALT');
+  Logger.log('PIN Admin berhasil direset. Silakan buka Web App -> Panel Admin untuk membuat PIN baru.');
+  return { success: true, message: 'PIN Admin direset.' };
+}
+
+/**
+ * Memastikan sheet tersedia tanpa menghapus/mengosongkan sheet lama.
+ * Jika sheet sudah ada dan ada kolom baru, kolom baru ditambahkan di paling kanan.
+ * Mengembalikan true jika sheet baru dibuat atau belum memiliki baris data.
+ */
+function ensureSheetWithHeaders_(ss, rawSheetName, requiredHeaders) {
+  var sheetName = sanitizeSheetName_(rawSheetName);
+  var sheet = ss.getSheetByName(sheetName);
+  var isNewOrEmpty = false;
+
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.getRange(1, 1, 1, requiredHeaders.length).setValues([requiredHeaders]);
+    formatHeaderRow_(sheet, requiredHeaders.length);
+    sheet.setFrozenRows(1);
+    isNewOrEmpty = true;
+  } else {
+    var lastRow = sheet.getLastRow();
+    var lastCol = sheet.getLastColumn();
+
+    if (lastRow === 0 || lastCol === 0) {
+      sheet.getRange(1, 1, 1, requiredHeaders.length).setValues([requiredHeaders]);
+      formatHeaderRow_(sheet, requiredHeaders.length);
+      sheet.setFrozenRows(1);
+      isNewOrEmpty = true;
+    } else {
+      // Safe Migration: tambah header yang belum ada di posisi paling kanan tanpa menggeser kolom lama
+      var currentHeaders = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+      var existingNormalized = {};
+      for (var i = 0; i < currentHeaders.length; i++) {
+        existingNormalized[String(currentHeaders[i]).trim().toLowerCase()] = true;
+      }
+
+      var missingHeaders = [];
+      for (var j = 0; j < requiredHeaders.length; j++) {
+        var req = String(requiredHeaders[j]).trim();
+        if (!existingNormalized[req.toLowerCase()]) {
+          missingHeaders.push(req);
+        }
+      }
+
+      if (missingHeaders.length > 0) {
+        sheet.getRange(1, lastCol + 1, 1, missingHeaders.length).setValues([missingHeaders]);
+        formatHeaderRow_(sheet, lastCol + missingHeaders.length);
+      }
+
+      isNewOrEmpty = (lastRow < 2);
+    }
+  }
+
+  return isNewOrEmpty;
+}
+
+/**
+ * Menyinkronkan tab respon untuk seluruh form yang sudah terdaftar di MasterForm.
+ */
+function syncExistingResponseSheets_(ss) {
+  var schema = getAppSchema_();
+  var masterSheet = ss.getSheetByName(schema.SHEETS.MASTER_FORM);
+  if (!masterSheet || masterSheet.getLastRow() < 2) {
+    return;
+  }
+  var rows = masterSheet.getRange(2, 1, masterSheet.getLastRow() - 1, schema.HEADERS.MASTER_FORM.length).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    var sheetName = row[schema.COL_FORM.NAMA_SHEET];
+    var colsJson = row[schema.COL_FORM.KONFIG_KOLOM];
+    if (!sheetName) continue;
+
+    var cols = safeParseJson_(colsJson, []);
+    var headers = buildResponseSheetHeaders_(cols);
+    ensureSheetWithHeaders_(ss, sheetName, headers);
+  }
+}
+
+/**
+ * Memberi gaya visual rapi pada baris header Google Sheets.
+ */
+function formatHeaderRow_(sheet, totalCols) {
+  if (totalCols < 1) return;
+  var headerRange = sheet.getRange(1, 1, 1, totalCols);
+  headerRange
+    .setBackground('#1E3A8A')
+    .setFontColor('#FFFFFF')
+    .setFontWeight('bold')
+    .setVerticalAlignment('middle');
+  sheet.setRowHeight(1, 32);
+}
+
+/**
+ * Membangun 2 contoh formulir bawaan (Biodata & Daftar Hadir) hanya saat inisialisasi awal.
+ */
+function buildDefaultSampleForms_(nowStr) {
+  var ym = nowStr.slice(0, 7).replace('-', '');
+  var formId1 = 'FRM-' + ym + '-001';
+  var formId2 = 'FRM-' + ym + '-002';
+
+  return [
+    {
+      formId: formId1,
+      judul: 'Form Biodata Peserta BAN PDM',
+      kategori: 'Biodata',
+      deskripsi: 'Silakan lengkapi biodata diri Anda secara benar untuk keperluan pendataan resmi BAN PDM.',
+      status: 'Aktif',
+      namaSheetRespon: 'Respon' + formId1.replace(/[^A-Za-z0-9]/g, ''),
+      kolom: [
+        { id: 'fld1', colIndex: 2, label: 'Nama Lengkap & Gelar', tipe: 'text', wajib: true, opsi: [], placeholder: 'Contoh: Dr. Siti Aminah, M.Pd.' },
+        { id: 'fld2', colIndex: 3, label: 'NIP / NIK', tipe: 'text', wajib: true, opsi: [], placeholder: 'Masukkan nomor identitas' },
+        { id: 'fld3', colIndex: 4, label: 'Asal Lembaga / Sekolah / Instansi', tipe: 'text', wajib: true, opsi: [], placeholder: 'Nama sekolah atau instansi' },
+        { id: 'fld4', colIndex: 5, label: 'Jabatan / Unsur', tipe: 'select', wajib: true, opsi: ['Asesor BAN PDM', 'Kepala Sekolah / Madrasah', 'Operator / Guru', 'Pengawas / Dinas Pendidikan', 'Lainnya'], placeholder: '' },
+        { id: 'fld5', colIndex: 6, label: 'Nomor WhatsApp Aktif', tipe: 'tel', wajib: true, opsi: [], placeholder: '08xxxxxxxxxx' },
+        { id: 'fld6', colIndex: 7, label: 'Email Aktif', tipe: 'email', wajib: false, opsi: [], placeholder: 'nama@email.com' }
+      ]
+    },
+    {
+      formId: formId2,
+      judul: 'Daftar Hadir Kegiatan BAN PDM',
+      kategori: 'Daftar Hadir',
+      deskripsi: 'Mohon isi daftar hadir dan bubuhkan tanda tangan digital pada kolom yang tersedia.',
+      status: 'Aktif',
+      namaSheetRespon: 'Respon' + formId2.replace(/[^A-Za-z0-9]/g, ''),
+      kolom: [
+        { id: 'fld1', colIndex: 2, label: 'Nama Lengkap', tipe: 'text', wajib: true, opsi: [], placeholder: 'Sesuai daftar undangan' },
+        { id: 'fld2', colIndex: 3, label: 'Unit Kerja / Instansi', tipe: 'text', wajib: true, opsi: [], placeholder: 'Nama instansi / sekolah' },
+        { id: 'fld3', colIndex: 4, label: 'Kabupaten / Kota', tipe: 'text', wajib: true, opsi: [], placeholder: 'Contoh: Kota Bandung' },
+        { id: 'fld4', colIndex: 5, label: 'Nomor HP / WhatsApp', tipe: 'tel', wajib: true, opsi: [], placeholder: '08xxxxxxxxxx' },
+        { id: 'fld5', colIndex: 6, label: 'Keterangan Kehadiran', tipe: 'radio', wajib: true, opsi: ['Hadir Luring (Tatap Muka)', 'Hadir Daring (Online)'], placeholder: '' },
+        { id: 'fld6', colIndex: 7, label: 'Tanda Tangan Digital', tipe: 'signature', wajib: true, opsi: [], placeholder: '' }
+      ]
+    }
+  ];
+}

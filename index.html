@@ -1,0 +1,3179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Formulir Dinamis BAN PDM</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg-page: #F4F1EA;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --text-light: #64748B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --primary: #1E3A8A;
+      --primary-hover: #172554;
+      --primary-soft: #EFF6FF;
+      --primary-accent: #2563EB;
+      --ntt-terracotta: #9A3412;
+      --ntt-gold: #D97706;
+      --ntt-teal: #0F766E;
+      --ntt-sand: #F7F3EA;
+      --success: #059669;
+      --success-soft: #ECFDF5;
+      --warning: #D97706;
+      --warning-soft: #FFFBEB;
+      --danger: #DC2626;
+      --danger-soft: #FEF2F2;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.12);
+      --transition: all 0.2s ease;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      position: relative;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-page);
+      background-image:
+        radial-gradient(circle at 8% 12%, rgba(15, 118, 110, 0.16) 0%, transparent 42%),
+        radial-gradient(circle at 92% 14%, rgba(217, 119, 6, 0.15) 0%, transparent 38%),
+        radial-gradient(circle at 82% 88%, rgba(30, 58, 138, 0.14) 0%, transparent 44%),
+        radial-gradient(circle at 14% 86%, rgba(154, 52, 18, 0.12) 0%, transparent 42%),
+        linear-gradient(155deg, #EEF6FA 0%, #F7F3EA 52%, #F5ECE4 100%);
+      background-attachment: fixed;
+      color: var(--text-main);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    /* Tekstur Motif Geometris Tenun Ikat Khas NTT */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.085;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke-width='1.5'%3E%3Cpath d='M32 4 L60 32 L32 60 L4 32 Z' stroke='%231E3A8A'/%3E%3Cpath d='M32 13 L51 32 L32 51 L13 32 Z' stroke='%239A3412'/%3E%3Cpath d='M32 22 L42 32 L32 42 L22 32 Z' stroke='%23D97706'/%3E%3Ccircle cx='32' cy='32' r='2.5' fill='%230F766E' stroke='none'/%3E%3Cpath d='M0 0 L12 12 M64 0 L52 12 M0 64 L12 52 M64 64 L52 52' stroke='%230F766E'/%3E%3Cpath d='M0 32 H8 M56 32 H64 M32 0 V8 M32 56 V64' stroke='%239A3412'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 64px 64px;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    /* Sticky Navbar + Pita Tenun NTT */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .navbar::before {
+      content: "";
+      display: block;
+      height: 4px;
+      width: 100%;
+      background: repeating-linear-gradient(
+        90deg,
+        #1E3A8A 0px, #1E3A8A 24px,
+        #D97706 24px, #D97706 32px,
+        #9A3412 32px, #9A3412 48px,
+        #0F766E 48px, #0F766E 64px
+      );
+    }
+
+    .navbar-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .brand-logo-wrap {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      border: 1px solid #DBEAFE;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      padding: 3px;
+    }
+
+    .brand-logo-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .nav-desktop-items {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-overflow-btn {
+      display: none;
+    }
+
+    .nav-overflow-menu {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      min-width: 200px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      padding: 6px;
+      z-index: 60;
+    }
+
+    .nav-overflow-menu.open {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* Buttons & Interactive Micro-interactions */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+      text-decoration: none;
+      white-space: nowrap;
+      min-height: 38px;
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--primary-accent);
+      outline-offset: 2px;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      border-color: #94A3B8;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .btn-ghost.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #FECACA;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      color: #FFFFFF;
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #FFFFFF;
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: #047857;
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 12.5px;
+      min-height: 32px;
+    }
+
+    .icon-svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 24px 16px 56px;
+    }
+
+    .container-narrow {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    /* Cards */
+    .card {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(203, 213, 225, 0.85);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 6px 20px rgba(15, 41, 74, 0.06);
+      transition: var(--transition);
+    }
+
+    .card-interactive:hover {
+      border-color: var(--ntt-teal);
+      box-shadow: 0 12px 28px rgba(15, 41, 74, 0.11);
+      transform: translateY(-2px);
+    }
+
+    .card-body {
+      padding: 22px;
+    }
+
+    /* Preview Banner */
+    .preview-banner {
+      background: var(--warning-soft);
+      border: 1px solid #FDE68A;
+      color: #92400E;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Hero / Section Title */
+    .page-header {
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .page-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: -0.02em;
+    }
+
+    .page-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Form Cards Grid (Public) */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .badge-navy {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .badge-success {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .badge-muted {
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+    }
+
+    /* Form Builder & Public Form Inputs */
+    .form-banner-top {
+      height: 10px;
+      background-color: var(--primary);
+      background-image:
+        repeating-linear-gradient(
+          90deg,
+          #1E3A8A 0px, #1E3A8A 28px,
+          #D97706 28px, #D97706 36px,
+          #9A3412 36px, #9A3412 56px,
+          #0F766E 56px, #0F766E 72px
+        );
+      border-top-left-radius: var(--radius-lg);
+      border-top-right-radius: var(--radius-lg);
+    }
+
+    .form-identity-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .form-identity-logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      border: 1px solid #DBEAFE;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      padding: 4px;
+      overflow: hidden;
+    }
+
+    .form-identity-logo img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .field-group {
+      margin-bottom: 18px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+
+    .req-star {
+      color: var(--danger);
+      margin-left: 3px;
+    }
+
+    .input-control {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-size: 14px;
+      transition: var(--transition);
+    }
+
+    .input-control:focus {
+      outline: none;
+      border-color: var(--primary-accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    textarea.input-control {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .choice-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition);
+      background: #FFFFFF;
+    }
+
+    .choice-item:hover {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .choice-item input {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Signature Pad */
+    .sig-box {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: #FFFFFF;
+      overflow: hidden;
+      transition: var(--transition);
+    }
+
+    .sig-box:hover {
+      border-color: var(--primary-accent);
+    }
+
+    .sig-canvas {
+      display: block;
+      width: 100%;
+      height: 165px;
+      touch-action: none;
+      cursor: crosshair;
+      background: #FFFFFF;
+    }
+
+    .sig-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Metrics Grid (2-3 Cols Compact) */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      transition: var(--transition);
+    }
+
+    .metric-card:hover {
+      border-color: #93C5FD;
+      box-shadow: var(--shadow-md);
+    }
+
+    .metric-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: clamp(20px, 3vw, 26px);
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1.2;
+    }
+
+    /* Admin Tabs */
+    .admin-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 6px;
+      border-radius: var(--radius-md);
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-width: 120px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .tab-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    /* Filter Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      flex: 1;
+    }
+
+    /* Responsive Fluid Table (Baris Gendut Rapi, Anti-Potong) */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: clamp(11.5px, 1.5vw, 13.5px);
+    }
+
+    table.data-table th {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: normal;
+      vertical-align: middle;
+    }
+
+    table.data-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-main);
+      vertical-align: top;
+      white-space: normal;
+      word-break: break-word;
+      line-height: 1.45;
+    }
+
+    table.data-table tbody tr {
+      transition: var(--transition);
+    }
+
+    table.data-table tbody tr:hover {
+      background: #F8FAFC;
+    }
+
+    table.data-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .sig-thumb {
+      max-width: 110px;
+      max-height: 44px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #FFFFFF;
+      padding: 2px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .sig-thumb:hover {
+      transform: scale(1.06);
+      border-color: var(--primary-accent);
+    }
+
+    /* Pagination */
+    .pagination-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Builder Column Item */
+    .builder-col-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .builder-col-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(2px);
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-panel {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: modalFadeIn 0.18s ease-out;
+    }
+
+    .modal-panel.modal-sm {
+      max-width: 440px;
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Toast Notification */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: calc(100vw - 32px);
+    }
+
+    .toast {
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      font-size: 13.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 240px;
+      animation: modalFadeIn 0.2s ease-out;
+    }
+
+    .toast.toast-success { background: #065F46; }
+    .toast.toast-error { background: #991B1B; }
+
+    /* Loading Skeleton / Spinner */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #FFFFFF;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+
+    .spinner-dark {
+      border-color: rgba(30, 58, 138, 0.2);
+      border-top-color: var(--primary);
+      width: 28px;
+      height: 28px;
+      border-width: 3px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 16px;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+
+    .qr-canvas-wrap {
+      background: #FFFFFF;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    .hidden { display: none !important; }
+
+    /* Print Area (PDF Daftar Hadir) */
+    #printSection {
+      display: none;
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        background-image: none !important;
+        color: #000000;
+      }
+      body::before, .navbar::before {
+        display: none !important;
+      }
+      .navbar, .container, .modal-backdrop, .toast-container {
+        display: none !important;
+      }
+      #printSection {
+        display: block !important;
+        padding: 12px;
+      }
+      .print-kop {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        border-bottom: 2px solid #1E3A8A;
+        padding-bottom: 12px;
+        margin-bottom: 16px;
+      }
+      .print-kop-logo {
+        width: 60px;
+        height: 60px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .print-kop-logo img {
+        max-width: 60px;
+        max-height: 60px;
+        object-fit: contain;
+      }
+      .print-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+      .print-table th, .print-table td {
+        border: 1px solid #334155;
+        padding: 6px 8px;
+        text-align: left;
+        vertical-align: middle;
+        word-break: break-word;
+      }
+      .print-table th {
+        background: #F1F5F9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-sig-img {
+        max-width: 90px;
+        max-height: 38px;
+      }
+    }
+
+    /* Mobile Responsive Breakpoints */
+    @media (max-width: 640px) {
+      .nav-desktop-items {
+        display: none;
+      }
+      .nav-overflow-btn {
+        display: inline-flex;
+      }
+      .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .builder-col-grid {
+        grid-template-columns: 1fr;
+      }
+      .card-body {
+        padding: 16px;
+      }
+      .brand-title {
+        font-size: 14.5px;
+      }
+      .brand-subtitle {
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body data-initial-form="<?= initialFormIdJson ?>" data-webapp-url="<?= webAppUrlJson ?>">
+
+  <!-- Sticky Navigation Bar -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <div class="brand" id="brandHomeTrigger" title="Kembali ke Halaman Formulir">
+        <div class="brand-logo-wrap" id="navLogoContainer"></div>
+        <div class="brand-text">
+          <div class="brand-title" id="navBrandTitle">BAN PDM</div>
+          <div class="brand-subtitle" id="navBrandSubtitle">Portal Formulir &amp; Daftar Hadir Digital</div>
+        </div>
+      </div>
+
+      <nav class="nav-actions">
+        <div class="nav-desktop-items">
+          <button type="button" class="btn btn-ghost active" id="navBtnPublic" data-nav="public">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            Isi Formulir
+          </button>
+          <button type="button" class="btn btn-secondary" id="navBtnAdmin" data-nav="admin">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Panel Admin
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-secondary btn-sm nav-overflow-btn" id="navOverflowToggle" aria-label="Menu Lainnya">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          Menu
+        </button>
+
+        <div class="nav-overflow-menu" id="navOverflowMenu">
+          <button type="button" class="btn btn-ghost" data-nav="public" style="justify-content:flex-start;">Isi Formulir</button>
+          <button type="button" class="btn btn-ghost" data-nav="admin" style="justify-content:flex-start;">Panel Admin</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="container">
+    <div id="previewModeBanner" class="preview-banner hidden">
+      <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span>Mode Pratinjau Lokal: Layanan backend Google Apps Script tidak terdeteksi di lingkungan browser ini. Deploy sebagai Web App Google Apps Script agar formulir tersimpan ke Google Sheets.</span>
+    </div>
+
+    <!-- Global Loading View -->
+    <section id="loadingView" class="empty-state">
+      <div class="spinner spinner-dark" style="margin:0 auto 12px;"></div>
+      <div>Memuat portal formulir...</div>
+    </section>
+
+    <!-- PUBLIC VIEW -->
+    <section id="publicView" class="hidden">
+      <!-- Daftar Form Aktif -->
+      <div id="publicListPane" class="hidden">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Pilih Formulir</h1>
+            <p class="page-desc">Silakan pilih formulir biodata, daftar hadir, atau formulir kegiatan yang ingin diisi.</p>
+          </div>
+        </div>
+        <div id="publicFormsGrid" class="form-grid"></div>
+      </div>
+
+      <!-- Pengisian Form Terpilih -->
+      <div id="publicFormPane" class="container-narrow hidden">
+        <div style="margin-bottom:14px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnBackToFormList">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Daftar Formulir Lainnya
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="form-banner-top"></div>
+          <div class="card-body">
+            <div class="form-identity-header">
+              <div class="form-identity-logo" id="publicFormLogo"></div>
+              <div>
+                <div style="font-size:12px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:0.04em;" id="publicFormInstansi">BAN PDM</div>
+                <h1 class="page-title" id="publicFormTitle" style="font-size:20px; margin-top:2px;">Judul Formulir</h1>
+                <div style="margin-top:4px;"><span class="badge badge-navy" id="publicFormCategory">Kategori</span></div>
+              </div>
+            </div>
+
+            <p id="publicFormDesc" class="page-desc" style="margin-bottom:20px; white-space:pre-line;"></p>
+
+            <form id="dynamicPublicForm" novalidate>
+              <div id="dynamicFieldsContainer"></div>
+              <div style="margin-top:24px; display:flex; justify-content:flex-end; gap:10px;">
+                <button type="submit" class="btn btn-primary" id="btnSubmitPublicForm" style="min-width:170px;">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                  Kirim Formulir
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Konfirmasi Sukses -->
+      <div id="publicSuccessPane" class="container-narrow hidden">
+        <div class="card">
+          <div class="form-banner-top" style="background:var(--success);"></div>
+          <div class="card-body" style="text-align:center; padding:36px 24px;">
+            <div style="width:56px; height:56px; border-radius:50%; background:var(--success-soft); color:var(--success); display:inline-flex; align-items:center; justify-content:center; margin-bottom:14px;">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <h2 class="page-title">Data Berhasil Disimpan</h2>
+            <p class="page-desc" id="successSubtitle" style="margin-top:6px;">Terima kasih telah mengisi formulir.</p>
+            <div style="margin:20px auto; max-width:340px; padding:12px 16px; border-radius:10px; background:var(--bg-subtle); border:1px solid var(--border); text-align:left; font-size:13px;">
+              <div><strong>No. Bukti:</strong> <span id="successSubmisiId">-</span></div>
+              <div style="margin-top:4px;"><strong>Waktu Simpan:</strong> <span id="successWaktuIsi">-</span></div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px;">
+              <button type="button" class="btn btn-primary" id="btnFillAgain">Isi Formulir Ini Lagi</button>
+              <button type="button" class="btn btn-secondary" id="btnBackAfterSuccess">Lihat Semua Formulir</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN VIEW -->
+    <section id="adminView" class="hidden">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Panel Admin BAN PDM</h1>
+          <p class="page-desc">Kelola formulir dinamis, bagikan QR Code, pantau rekap peserta, dan atur logo.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnAdminRefresh">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Refresh Data
+          </button>
+          <button type="button" class="btn btn-danger btn-sm" id="btnAdminLogout">Keluar Admin</button>
+        </div>
+      </div>
+
+      <!-- Metrics Grid (3 Kolom Kompak) -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Total Formulir</div>
+          <div class="metric-value" id="metricTotalForms">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Formulir Aktif</div>
+          <div class="metric-value" id="metricActiveForms">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Total Pengisian Masuk</div>
+          <div class="metric-value" id="metricTotalSubmisi">0</div>
+        </div>
+      </div>
+
+      <!-- Admin Sub-Tabs -->
+      <div class="admin-tabs">
+        <button type="button" class="tab-btn active" data-admin-tab="forms">Kelola Formulir</button>
+        <button type="button" class="tab-btn" data-admin-tab="responses">Rekap &amp; Cetak Data</button>
+        <button type="button" class="tab-btn" data-admin-tab="settings">Pengaturan Logo &amp; PIN</button>
+      </div>
+
+      <!-- TAB 1: KELOLA FORMULIR -->
+      <div id="adminTabForms">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <input type="search" class="input-control" id="adminFormSearch" placeholder="Cari judul atau kategori formulir..." style="max-width:280px;">
+            <select class="input-control" id="adminFormStatusFilter" style="max-width:160px;">
+              <option value="ALL">Semua Status</option>
+              <option value="Aktif">Aktif</option>
+              <option value="Nonaktif">Nonaktif</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnApplyFormSearch">Cari</button>
+          </div>
+          <button type="button" class="btn btn-primary" id="btnNewForm">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Buat Formulir Baru
+          </button>
+        </div>
+
+        <div id="adminFormsTableWrap" class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID &amp; Formulir</th>
+                <th>Kategori</th>
+                <th>Kolom</th>
+                <th>Respon</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="adminFormsTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar" id="adminFormsPagination"></div>
+      </div>
+
+      <!-- TAB 2: REKAP & CETAK DATA -->
+      <div id="adminTabResponses" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-body">
+            <div class="toolbar" style="margin-bottom:12px;">
+              <div class="toolbar-group">
+                <select class="input-control" id="rekapFormSelect" style="min-width:220px; max-width:340px;">
+                  <option value="">-- Pilih Formulir --</option>
+                </select>
+                <input type="search" class="input-control" id="rekapSearchInput" placeholder="Cari nama, instansi, kata kunci..." style="max-width:260px;">
+                <input type="date" class="input-control" id="rekapDateFrom" title="Dari Tanggal" style="max-width:150px;">
+                <input type="date" class="input-control" id="rekapDateTo" title="Sampai Tanggal" style="max-width:150px;">
+                <button type="button" class="btn btn-primary btn-sm" id="btnFilterRekap">Terapkan</button>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-success btn-sm" id="btnExportCsv">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Export CSV
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnPrintPdf">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                  Cetak Daftar Hadir (PDF)
+                </button>
+              </div>
+            </div>
+            <div id="rekapSummaryText" style="font-size:13px; color:var(--text-muted);">Pilih formulir untuk menampilkan data peserta.</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead id="rekapThead"></thead>
+            <tbody id="rekapTbody"></tbody>
+          </table>
+        </div>
+        <div class="pagination-bar" id="rekapPagination"></div>
+      </div>
+
+      <!-- TAB 3: PENGATURAN LOGO & PIN -->
+      <div id="adminTabSettings" class="hidden">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
+          <!-- Pengaturan Instansi & Logo -->
+          <div class="card">
+            <div class="card-body">
+              <h2 class="modal-title" style="margin-bottom:14px;">Identitas &amp; Logo BAN PDM</h2>
+              <form id="settingsForm" novalidate>
+                <div class="field-group">
+                  <label class="field-label" for="settingNamaInstansi">Nama Lembaga / Instansi</label>
+                  <input type="text" class="input-control" id="settingNamaInstansi" required maxlength="100">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="settingSubjudul">Subjudul Portal</label>
+                  <input type="text" class="input-control" id="settingSubjudul" maxlength="160">
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Pratinjau Logo Saat Ini</label>
+                  <div style="display:flex; align-items:center; gap:14px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--bg-subtle);">
+                    <div id="settingLogoPreview" style="width:64px; height:64px; background:#FFFFFF; border:1px solid var(--border); border-radius:10px; display:flex; align-items:center; justify-content:center; padding:4px; overflow:hidden;"></div>
+                    <div style="display:flex; flex-direction:column; gap:6px;">
+                      <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                        Unggah File Logo (PNG/JPG)
+                        <input type="file" id="settingLogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none;">
+                      </label>
+                      <button type="button" class="btn btn-ghost btn-sm" id="btnResetDefaultLogo" style="justify-content:flex-start;">Pakai Logo Bawaan BAN PDM</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="settingLogoUrl">Atau Tempel URL Logo HTTPS (Opsional)</label>
+                  <input type="url" class="input-control" id="settingLogoUrl" placeholder="https://...">
+                </div>
+                <button type="submit" class="btn btn-primary" id="btnSaveSettings">Simpan Pengaturan</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Pengaturan Keamanan PIN -->
+          <div class="card">
+            <div class="card-body">
+              <h2 class="modal-title" style="margin-bottom:14px;">Keamanan PIN Panel Admin</h2>
+              <p class="page-desc" style="margin-bottom:16px;">PIN Admin digunakan untuk melindungi pembuat formulir dan data rekap peserta agar tidak diakses oleh pengisi form publik.</p>
+              <form id="changePinForm" novalidate>
+                <div class="field-group">
+                  <label class="field-label" for="inputOldPin">PIN Saat Ini</label>
+                  <input type="password" class="input-control" id="inputOldPin" required autocomplete="current-password">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="inputNewPin">PIN Baru (Min. 4 Karakter)</label>
+                  <input type="password" class="input-control" id="inputNewPin" required minlength="4" maxlength="32" autocomplete="new-password">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="inputConfirmNewPin">Ulangi PIN Baru</label>
+                  <input type="password" class="input-control" id="inputConfirmNewPin" required minlength="4" maxlength="32" autocomplete="new-password">
+                </div>
+                <button type="submit" class="btn btn-primary" id="btnSaveNewPin">Ubah PIN Admin</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: LOGIN / SETUP PIN ADMIN -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal-panel modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="authModalTitle">Masuk Panel Admin</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="authModal" aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="authModalForm" novalidate>
+        <div class="modal-body">
+          <p id="authModalDesc" class="page-desc" style="margin-bottom:14px;"></p>
+          <div class="field-group">
+            <label class="field-label" for="authPinInput">PIN Admin</label>
+            <input type="password" class="input-control" id="authPinInput" required placeholder="Masukkan PIN Admin..." autocomplete="off">
+          </div>
+          <div class="field-group hidden" id="authPinConfirmGroup">
+            <label class="field-label" for="authPinConfirmInput">Konfirmasi PIN Admin</label>
+            <input type="password" class="input-control" id="authPinConfirmInput" placeholder="Ulangi PIN Admin..." autocomplete="off">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="authModal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnAuthSubmit">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BUILDER FORMULIR DINAMIS -->
+  <div class="modal-backdrop" id="formBuilderModal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 class="modal-title" id="builderModalTitle">Buat Formulir Baru</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="formBuilderModal">Tutup</button>
+      </div>
+      <form id="formBuilderForm" novalidate style="display:flex; flex-direction:column; overflow:hidden; flex:1;">
+        <div class="modal-body">
+          <input type="hidden" id="builderFormId">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+            <div class="field-group">
+              <label class="field-label" for="builderJudul">Judul Formulir <span class="req-star">*</span></label>
+              <input type="text" class="input-control" id="builderJudul" required placeholder="Contoh: Daftar Hadir Visitasi">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="builderKategori">Kategori</label>
+              <select class="input-control" id="builderKategori">
+                <option value="Biodata">Biodata</option>
+                <option value="Daftar Hadir">Daftar Hadir</option>
+                <option value="Registrasi">Registrasi</option>
+                <option value="Survei / Evaluasi">Survei / Evaluasi</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="builderDeskripsi">Deskripsi / Petunjuk Pengisian</label>
+            <textarea class="input-control" id="builderDeskripsi" style="min-height:68px;" placeholder="Tuliskan keterangan singkat untuk peserta..."></textarea>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="builderStatus">Status Formulir</label>
+            <select class="input-control" id="builderStatus" style="max-width:200px;">
+              <option value="Aktif">Aktif (Bisa Diisi Publik)</option>
+              <option value="Nonaktif">Nonaktif (Ditutup)</option>
+            </select>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+            <div>
+              <h4 style="font-size:15px; font-weight:700;">Susunan Kolom Pertanyaan</h4>
+              <p style="font-size:12px; color:var(--text-muted);">Atur kolom sesuai kebutuhan. Data lama di Google Sheets tetap aman jika menambah kolom baru.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnAddBuilderField">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Tambah Kolom
+            </button>
+          </div>
+
+          <div id="builderFieldsList"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="formBuilderModal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveFormBuilder">Simpan Formulir</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BAGIKAN LINK & QR CODE -->
+  <div class="modal-backdrop" id="shareModal">
+    <div class="modal-panel modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">Bagikan Formulir</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="shareModal">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-weight:700; font-size:15px; margin-bottom:4px;" id="shareFormTitle">Judul Form</div>
+        <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:14px;" id="shareFormIdLabel">ID</div>
+
+        <div class="qr-box">
+          <div class="qr-canvas-wrap" id="shareQrContainer"></div>
+          <div style="font-size:12px; color:var(--text-muted); text-align:center;">Arahkan kamera HP untuk langsung membuka formulir ini.</div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnDownloadQr">Unduh QR Code (PNG)</button>
+        </div>
+
+        <div class="field-group" style="margin-top:14px; margin-bottom:0;">
+          <label class="field-label" for="shareLinkInput">Link Khusus Peserta</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" class="input-control" id="shareLinkInput" readonly>
+            <button type="button" class="btn btn-primary btn-sm" id="btnCopyShareLink">Salin</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRATINJAU TANDA TANGAN -->
+  <div class="modal-backdrop" id="sigPreviewModal">
+    <div class="modal-panel modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">Pratinjau Tanda Tangan</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="sigPreviewModal">Tutup</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div id="sigPreviewMeta" style="font-size:13px; color:var(--text-muted); margin-bottom:12px;"></div>
+        <img id="sigPreviewImg" src="" alt="Tanda Tangan" style="max-width:100%; border:1px solid var(--border); border-radius:8px; background:#FFFFFF; padding:8px;">
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: KONFIRMASI KUSTOM (PENGGANTI confirm()) -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal-panel modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="confirmModalTitle">Konfirmasi</h3>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage" style="font-size:14px; color:var(--text-main);"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btnConfirmCancel">Batal</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmOk">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AREA CETAK DAFTAR HADIR (PDF) -->
+  <div id="printSection"></div>
+
+  <!-- TOAST CONTAINER -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var rawInitForm = document.body.getAttribute('data-initial-form') || '';
+      var rawWebAppUrl = document.body.getAttribute('data-webapp-url') || '';
+      if (rawInitForm.charAt(0) === '<') rawInitForm = '';
+      if (rawWebAppUrl.charAt(0) === '<') rawWebAppUrl = '';
+
+      function parseSafeAttrJson(str) {
+        if (!str) return '';
+        try {
+          return JSON.parse(str);
+        } catch (e) {
+          return str;
+        }
+      }
+
+      var urlSearchParams = new URLSearchParams(window.location.search || '');
+      var INITIAL_FORM_ID = String(parseSafeAttrJson(rawInitForm) || urlSearchParams.get('form') || '').trim();
+      var SERVER_WEBAPP_URL = String(parseSafeAttrJson(rawWebAppUrl) || '').trim();
+      var DEFAULT_GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxrc7fyGHsmmA97CYyUz879QHhMRBBpL1VWAp4a5akpwjQNNi2Vdg2FTfDAsLIFA7M1/exec';
+
+      var state = {
+        view: 'public',
+        adminTab: 'forms',
+        adminToken: sessionStorage.getItem('banpdm_admin_token') || '',
+        isPinConfigured: true,
+        selectedPublicForm: null,
+        lastSubmittedFormId: '',
+        builderFields: [],
+        activeShareForm: null,
+        signaturePads: {},
+        confirmCallback: null,
+        formQuery: { search: '', statusFilter: 'ALL', limit: 12, offset: 0 },
+        rekapQuery: { formId: '', search: '', dateFrom: '', dateTo: '', limit: 15, offset: 0 }
+      };
+
+      // Client-side In-Memory Cache untuk perpindahan menu instan (0 detik)
+      var appCache = {
+        settings: {
+          namaInstansi: 'BAN PDM',
+          subjudulInstansi: 'Portal Formulir & Daftar Hadir Digital',
+          logoData: ''
+        },
+        publicForms: null,
+        adminDashboard: null,
+        responsesByKey: {}
+      };
+
+      /* ======================================================================
+       * UTILITIES: ESCAPING, LOGO BAN PDM DEFAULT, TOAST, MODAL, GAS BRIDGE
+       * ====================================================================== */
+
+      function escHtml(val) {
+        return String(val == null ? '' : val)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function hasGasBackend() {
+        return typeof google !== 'undefined' && google.script && google.script.run;
+      }
+
+      function getGasApiUrl() {
+        if (typeof window.BANPDM_CONFIG !== 'undefined' && window.BANPDM_CONFIG && window.BANPDM_CONFIG.gasApiUrl) {
+          return String(window.BANPDM_CONFIG.gasApiUrl).trim();
+        }
+        return DEFAULT_GAS_API_URL;
+      }
+
+      function hasRemoteApi() {
+        return !hasGasBackend() && Boolean(getGasApiUrl()) && window.location.protocol !== 'file:';
+      }
+
+      function hasBackendAvailable() {
+        return hasGasBackend() || hasRemoteApi();
+      }
+
+      function callGas(fnName, arg, onSuccess, onFailure) {
+        if (hasGasBackend()) {
+          var runner = google.script.run
+            .withSuccessHandler(function (res) {
+              if (onSuccess) onSuccess(res);
+            })
+            .withFailureHandler(function (err) {
+              var msg = (err && err.message) ? err.message : String(err || 'Terjadi kesalahan pada server.');
+              if (onFailure) onFailure(new Error(msg));
+            });
+          if (arg !== undefined) {
+            runner[fnName](arg);
+          } else {
+            runner[fnName]();
+          }
+          return;
+        }
+
+        if (!hasRemoteApi()) {
+          if (onFailure) onFailure(new Error('Backend Google Apps Script belum aktif di mode pratinjau lokal.'));
+          return;
+        }
+
+        var payload = { action: fnName };
+        if (arg !== undefined) {
+          payload.arg = arg;
+        }
+
+        fetch(getGasApiUrl(), {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        })
+          .then(function (resp) {
+            if (!resp.ok) {
+              throw new Error('Gagal terhubung ke server Google Apps Script (HTTP ' + resp.status + ').');
+            }
+            return resp.json();
+          })
+          .then(function (data) {
+            if (!data || !data.ok) {
+              throw new Error((data && data.error) ? data.error : 'Terjadi kesalahan pada server.');
+            }
+            if (onSuccess) onSuccess(data.result);
+          })
+          .catch(function (err) {
+            var msg = (err && err.message) ? err.message : String(err || 'Koneksi ke Google Apps Script gagal.');
+            if (onFailure) onFailure(new Error(msg));
+          });
+      }
+
+      function getDefaultBanPdmLogoSvg() {
+        return '<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo BAN PDM">' +
+          '<defs><linearGradient id="banGrad" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#2563EB"/>' +
+          '</linearGradient></defs>' +
+          '<path d="M32 4L56 13V30C56 44.5 45.8 55.8 32 60C18.2 55.8 8 44.5 8 30V13L32 4Z" fill="url(#banGrad)"/>' +
+          '<path d="M32 9L51 16.5V30C51 41.6 42.9 50.8 32 54.5C21.1 50.8 13 41.6 13 30V16.5L32 9Z" fill="none" stroke="#93C5FD" stroke-width="1.5"/>' +
+          '<path d="M22 28L32 22L42 28L32 34L22 28Z" fill="#FFFFFF"/>' +
+          '<path d="M25 32.5V39.5C25 41.5 28.1 43 32 43C35.9 43 39 41.5 39 39.5V32.5L32 36.5L25 32.5Z" fill="#DBEAFE"/>' +
+          '</svg>';
+      }
+
+      function renderLogoInto(el, logoData) {
+        if (!el) return;
+        if (logoData) {
+          el.innerHTML = '<img src="' + escHtml(logoData) + '" alt="Logo BAN PDM">';
+        } else {
+          el.innerHTML = getDefaultBanPdmLogoSvg();
+        }
+      }
+
+      function applySettingsToUi() {
+        var s = appCache.settings || {};
+        var title = s.namaInstansi || 'BAN PDM';
+        var sub = s.subjudulInstansi || '';
+        document.getElementById('navBrandTitle').textContent = title;
+        document.getElementById('navBrandSubtitle').textContent = sub;
+        renderLogoInto(document.getElementById('navLogoContainer'), s.logoData);
+        renderLogoInto(document.getElementById('publicFormLogo'), s.logoData);
+        renderLogoInto(document.getElementById('settingLogoPreview'), s.logoData);
+        document.getElementById('publicFormInstansi').textContent = title;
+      }
+
+      function showToast(message, type) {
+        var wrap = document.getElementById('toastContainer');
+        var item = document.createElement('div');
+        item.className = 'toast' + (type === 'success' ? ' toast-success' : (type === 'error' ? ' toast-error' : ''));
+        item.textContent = message;
+        wrap.appendChild(item);
+        setTimeout(function () {
+          if (item.parentNode) item.parentNode.removeChild(item);
+        }, 3800);
+      }
+
+      function openModal(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.add('open');
+      }
+
+      function closeModal(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+      }
+
+      function askConfirm(title, message, onOk) {
+        document.getElementById('confirmModalTitle').textContent = title || 'Konfirmasi';
+        document.getElementById('confirmModalMessage').textContent = message || 'Apakah Anda yakin?';
+        state.confirmCallback = onOk;
+        openModal('confirmModal');
+      }
+
+      function setButtonBusy(btn, busy, busyLabel, normalHtml) {
+        if (!btn) return;
+        if (busy) {
+          if (!btn.getAttribute('data-orig-html')) {
+            btn.setAttribute('data-orig-html', btn.innerHTML);
+          }
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner"></span> ' + escHtml(busyLabel || 'Memproses...');
+        } else {
+          btn.disabled = false;
+          var orig = normalHtml || btn.getAttribute('data-orig-html');
+          if (orig) btn.innerHTML = orig;
+        }
+      }
+
+      function getFieldTypeLabel(tipe) {
+        var map = {
+          text: 'Teks Singkat',
+          textarea: 'Paragraf Panjang',
+          number: 'Angka',
+          date: 'Tanggal',
+          email: 'Email',
+          tel: 'No. HP / WhatsApp',
+          select: 'Pilihan Dropdown',
+          radio: 'Pilihan Tunggal',
+          checkbox: 'Kotak Centang',
+          signature: 'Tanda Tangan Digital'
+        };
+        return map[tipe] || 'Teks';
+      }
+
+      /* ======================================================================
+       * BOOTSTRAP & ROUTING
+       * ====================================================================== */
+
+      function bootstrap() {
+        applySettingsToUi();
+
+        if (!hasBackendAvailable()) {
+          document.getElementById('previewModeBanner').classList.remove('hidden');
+          document.getElementById('loadingView').classList.add('hidden');
+          appCache.publicForms = [];
+          renderPublicList();
+          switchView('public');
+          return;
+        }
+
+        callGas(
+          'getPublicBootstrap',
+          INITIAL_FORM_ID,
+          function (res) {
+            document.getElementById('loadingView').classList.add('hidden');
+            if (res.settings) {
+              appCache.settings = res.settings;
+              applySettingsToUi();
+            }
+            if (res.webAppUrl) {
+              SERVER_WEBAPP_URL = res.webAppUrl;
+            }
+            state.isPinConfigured = Boolean(res.isPinConfigured);
+            appCache.publicForms = res.activeForms || [];
+
+            if (INITIAL_FORM_ID) {
+              if (res.selectedForm && res.selectedForm.status === 'Aktif') {
+                openPublicForm(res.selectedForm);
+              } else {
+                showToast('Formulir yang diminta tidak tersedia atau sedang ditutup.', 'error');
+                renderPublicList();
+              }
+            } else {
+              renderPublicList();
+            }
+            switchView('public');
+          },
+          function (err) {
+            document.getElementById('loadingView').classList.add('hidden');
+            showToast(err.message, 'error');
+          }
+        );
+      }
+
+      function switchView(targetView) {
+        state.view = targetView;
+        document.getElementById('navOverflowMenu').classList.remove('open');
+
+        var navPublic = document.getElementById('navBtnPublic');
+        var navAdmin = document.getElementById('navBtnAdmin');
+
+        if (targetView === 'admin') {
+          document.getElementById('publicView').classList.add('hidden');
+          document.getElementById('adminView').classList.remove('hidden');
+          navPublic.classList.remove('active');
+          navAdmin.classList.add('btn-primary');
+          navAdmin.classList.remove('btn-secondary');
+        } else {
+          document.getElementById('adminView').classList.add('hidden');
+          document.getElementById('publicView').classList.remove('hidden');
+          navPublic.classList.add('active');
+          navAdmin.classList.remove('btn-primary');
+          navAdmin.classList.add('btn-secondary');
+        }
+      }
+
+      /* ======================================================================
+       * PUBLIC FORM LIST, RENDERING, SIGNATURE PAD & SUBMIT
+       * ====================================================================== */
+
+      function renderPublicList() {
+        document.getElementById('publicFormPane').classList.add('hidden');
+        document.getElementById('publicSuccessPane').classList.add('hidden');
+        document.getElementById('publicListPane').classList.remove('hidden');
+
+        var grid = document.getElementById('publicFormsGrid');
+        var forms = appCache.publicForms || [];
+
+        if (!forms.length) {
+          grid.innerHTML = '<div class="card" style="grid-column:1/-1;"><div class="card-body empty-state">' +
+            '<div style="font-weight:700; color:var(--text-main); margin-bottom:6px;">Belum Ada Formulir Aktif</div>' +
+            '<div>Silakan masuk ke Panel Admin untuk membuat atau mengaktifkan formulir.</div>' +
+            '</div></div>';
+          return;
+        }
+
+        var html = '';
+        for (var i = 0; i < forms.length; i++) {
+          var f = forms[i];
+          var desc = f.deskripsi ? escHtml(f.deskripsi) : 'Klik tombol di bawah untuk mengisi formulir ini.';
+          html += '<div class="card card-interactive">' +
+            '<div class="card-body" style="display:flex; flex-direction:column; height:100%; justify-content:space-between; gap:14px;">' +
+              '<div>' +
+                '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">' +
+                  '<span class="badge badge-navy">' + escHtml(f.kategori) + '</span>' +
+                  '<span style="font-size:11.5px; color:var(--text-light);">' + escHtml(f.formId) + '</span>' +
+                '</div>' +
+                '<h2 style="font-size:17px; font-weight:700; color:var(--text-main); margin-bottom:6px;">' + escHtml(f.judul) + '</h2>' +
+                '<p style="font-size:13.5px; color:var(--text-muted); line-height:1.5;">' + desc + '</p>' +
+              '</div>' +
+              '<button type="button" class="btn btn-primary" data-open-form="' + escHtml(f.formId) + '" style="width:100%;">' +
+                'Isi Formulir' +
+              '</button>' +
+            '</div>' +
+          '</div>';
+        }
+        grid.innerHTML = html;
+      }
+
+      function openPublicForm(form) {
+        state.selectedPublicForm = form;
+        state.signaturePads = {};
+
+        document.getElementById('publicListPane').classList.add('hidden');
+        document.getElementById('publicSuccessPane').classList.add('hidden');
+        document.getElementById('publicFormPane').classList.remove('hidden');
+
+        document.getElementById('publicFormTitle').textContent = form.judul;
+        document.getElementById('publicFormCategory').textContent = form.kategori;
+        document.getElementById('publicFormDesc').textContent = form.deskripsi || '';
+        renderLogoInto(document.getElementById('publicFormLogo'), appCache.settings.logoData);
+
+        var container = document.getElementById('dynamicFieldsContainer');
+        var fields = form.kolom || [];
+        var html = '';
+
+        for (var i = 0; i < fields.length; i++) {
+          var col = fields[i];
+          var reqHtml = col.wajib ? '<span class="req-star">*</span>' : '';
+          var inputId = 'pub_fld_' + escHtml(col.id);
+          html += '<div class="field-group" data-field-id="' + escHtml(col.id) + '" data-field-type="' + escHtml(col.tipe) + '">';
+          html += '<label class="field-label" for="' + inputId + '">' + escHtml(col.label) + reqHtml + '</label>';
+
+          if (col.tipe === 'textarea') {
+            html += '<textarea class="input-control" id="' + inputId + '" placeholder="' + escHtml(col.placeholder || '') + '"' + (col.wajib ? ' required' : '') + '></textarea>';
+          } else if (col.tipe === 'select') {
+            html += '<select class="input-control" id="' + inputId + '"' + (col.wajib ? ' required' : '') + '>';
+            html += '<option value="">-- Pilih salah satu --</option>';
+            for (var s = 0; s < (col.opsi || []).length; s++) {
+              html += '<option value="' + escHtml(col.opsi[s]) + '">' + escHtml(col.opsi[s]) + '</option>';
+            }
+            html += '</select>';
+          } else if (col.tipe === 'radio' || col.tipe === 'checkbox') {
+            html += '<div class="choice-list">';
+            for (var o = 0; o < (col.opsi || []).length; o++) {
+              var optText = col.opsi[o];
+              html += '<label class="choice-item">' +
+                '<input type="' + escHtml(col.tipe) + '" name="grp_' + escHtml(col.id) + '" value="' + escHtml(optText) + '">' +
+                '<span>' + escHtml(optText) + '</span>' +
+              '</label>';
+            }
+            html += '</div>';
+          } else if (col.tipe === 'signature') {
+            html += '<div class="sig-box">' +
+              '<canvas class="sig-canvas" id="sig_' + escHtml(col.id) + '"></canvas>' +
+              '<div class="sig-footer">' +
+                '<span>Silakan tanda tangan di kotak putih di atas</span>' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-clear-sig="' + escHtml(col.id) + '">Ulangi</button>' +
+              '</div>' +
+            '</div>';
+          } else {
+            var htmlType = 'text';
+            if (col.tipe === 'number' || col.tipe === 'date' || col.tipe === 'email' || col.tipe === 'tel') {
+              htmlType = col.tipe;
+            }
+            html += '<input type="' + htmlType + '" class="input-control" id="' + inputId + '" placeholder="' + escHtml(col.placeholder || '') + '"' + (col.wajib ? ' required' : '') + '>';
+          }
+
+          html += '</div>';
+        }
+
+        container.innerHTML = html;
+
+        // Inisialisasi seluruh kanvas tanda tangan
+        for (var j = 0; j < fields.length; j++) {
+          if (fields[j].tipe === 'signature') {
+            initSignaturePad('sig_' + fields[j].id, fields[j].id);
+          }
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function initSignaturePad(canvasId, fieldId) {
+        var canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        var ctx = canvas.getContext('2d');
+
+        function sizeCanvas() {
+          var rect = canvas.getBoundingClientRect();
+          var width = rect.width > 0 ? rect.width : 420;
+          var height = 165;
+          canvas.width = width;
+          canvas.height = height;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.strokeStyle = '#0F172A';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+        }
+
+        sizeCanvas();
+
+        var padState = {
+          canvas: canvas,
+          ctx: ctx,
+          drawing: false,
+          hasDrawn: false,
+          clear: function () {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            padState.hasDrawn = false;
+          },
+          exportDataUrl: function () {
+            if (!padState.hasDrawn) return '';
+            // Ekspor skala ringkas agar aman jauh di bawah batas 50.000 karakter Google Sheets
+            var temp = document.createElement('canvas');
+            temp.width = 380;
+            temp.height = 150;
+            var tCtx = temp.getContext('2d');
+            tCtx.fillStyle = '#FFFFFF';
+            tCtx.fillRect(0, 0, temp.width, temp.height);
+            tCtx.drawImage(canvas, 0, 0, temp.width, temp.height);
+            return temp.toDataURL('image/png');
+          }
+        };
+
+        function getPos(e) {
+          var rect = canvas.getBoundingClientRect();
+          return {
+            x: (e.clientX - rect.left) * (canvas.width / (rect.width || canvas.width)),
+            y: (e.clientY - rect.top) * (canvas.height / (rect.height || canvas.height))
+          };
+        }
+
+        canvas.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          canvas.setPointerCapture(e.pointerId);
+          padState.drawing = true;
+          var pos = getPos(e);
+          ctx.beginPath();
+          ctx.moveTo(pos.x, pos.y);
+        });
+
+        canvas.addEventListener('pointermove', function (e) {
+          if (!padState.drawing) return;
+          e.preventDefault();
+          var pos = getPos(e);
+          ctx.lineTo(pos.x, pos.y);
+          ctx.stroke();
+          padState.hasDrawn = true;
+        });
+
+        function stopDraw() {
+          padState.drawing = false;
+        }
+        canvas.addEventListener('pointerup', stopDraw);
+        canvas.addEventListener('pointercancel', stopDraw);
+
+        state.signaturePads[fieldId] = padState;
+      }
+
+      function handlePublicFormSubmit(event) {
+        event.preventDefault();
+        var form = state.selectedPublicForm;
+        if (!form) return;
+
+        var fields = form.kolom || [];
+        var answers = {};
+
+        for (var i = 0; i < fields.length; i++) {
+          var col = fields[i];
+          var val = '';
+
+          if (col.tipe === 'radio') {
+            var checkedRadio = document.querySelector('input[name="grp_' + col.id + '"]:checked');
+            val = checkedRadio ? checkedRadio.value : '';
+          } else if (col.tipe === 'checkbox') {
+            var checkedBoxes = document.querySelectorAll('input[name="grp_' + col.id + '"]:checked');
+            var arr = [];
+            for (var c = 0; c < checkedBoxes.length; c++) {
+              arr.push(checkedBoxes[c].value);
+            }
+            val = arr;
+          } else if (col.tipe === 'signature') {
+            var pad = state.signaturePads[col.id];
+            val = pad ? pad.exportDataUrl() : '';
+          } else {
+            var inputEl = document.getElementById('pub_fld_' + col.id);
+            val = inputEl ? String(inputEl.value || '').trim() : '';
+          }
+
+          var emptyCheck = Array.isArray(val) ? (val.length === 0) : !String(val).trim();
+          if (col.wajib && emptyCheck) {
+            showToast('Kolom "' + col.label + '" wajib diisi.', 'error');
+            var targetInput = document.getElementById('pub_fld_' + col.id);
+            if (targetInput) targetInput.focus();
+            return;
+          }
+
+          if (!emptyCheck && col.tipe === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val))) {
+            showToast('Format email pada "' + col.label + '" kurang tepat.', 'error');
+            return;
+          }
+
+          answers[col.id] = val;
+        }
+
+        var btn = document.getElementById('btnSubmitPublicForm');
+        setButtonBusy(btn, true, 'Mengirim...');
+
+        callGas(
+          'submitFormResponse',
+          { formId: form.formId, answers: answers },
+          function (res) {
+            setButtonBusy(btn, false);
+            state.lastSubmittedFormId = form.formId;
+            // Invalidate admin caches so admin sees latest count & row immediately
+            appCache.adminDashboard = null;
+            appCache.responsesByKey = {};
+
+            document.getElementById('publicFormPane').classList.add('hidden');
+            document.getElementById('publicSuccessPane').classList.remove('hidden');
+            document.getElementById('successSubtitle').textContent = 'Terima kasih, jawaban Anda untuk "' + res.judulForm + '" telah tersimpan di Google Sheets.';
+            document.getElementById('successSubmisiId').textContent = res.submisiId;
+            document.getElementById('successWaktuIsi').textContent = res.waktuIsi;
+            showToast('Formulir berhasil dikirim!', 'success');
+          },
+          function (err) {
+            setButtonBusy(btn, false);
+            showToast(err.message, 'error');
+          }
+        );
+      }
+
+      /* ======================================================================
+       * ADMIN AUTH (PIN MODAL)
+       * ====================================================================== */
+
+      function enterAdminFlow() {
+        if (!hasBackendAvailable()) {
+          showToast('Panel Admin membutuhkan koneksi backend Google Apps Script aktif.', 'error');
+          return;
+        }
+        if (state.adminToken) {
+          callGas(
+            'checkAdminAuthStatus',
+            state.adminToken,
+            function (res) {
+              state.isPinConfigured = Boolean(res.isPinConfigured);
+              if (res.isAuthenticated) {
+                switchView('admin');
+                loadAdminDashboard(false);
+              } else {
+                state.adminToken = '';
+                sessionStorage.removeItem('banpdm_admin_token');
+                openAuthModal();
+              }
+            },
+            function () {
+              openAuthModal();
+            }
+          );
+        } else {
+          openAuthModal();
+        }
+      }
+
+      function openAuthModal() {
+        document.getElementById('authPinInput').value = '';
+        document.getElementById('authPinConfirmInput').value = '';
+        if (!state.isPinConfigured) {
+          document.getElementById('authModalTitle').textContent = 'Buat PIN Admin Pertama Kali';
+          document.getElementById('authModalDesc').textContent = 'PIN Admin belum diatur. Buat PIN baru (minimal 4 karakter) untuk mengamankan halaman Admin.';
+          document.getElementById('authPinConfirmGroup').classList.remove('hidden');
+          document.getElementById('btnAuthSubmit').textContent = 'Simpan & Masuk';
+        } else {
+          document.getElementById('authModalTitle').textContent = 'Masuk Panel Admin';
+          document.getElementById('authModalDesc').textContent = 'Masukkan PIN Admin untuk mengelola formulir dan melihat rekap data.';
+          document.getElementById('authPinConfirmGroup').classList.add('hidden');
+          document.getElementById('btnAuthSubmit').textContent = 'Masuk';
+        }
+        openModal('authModal');
+        setTimeout(function () {
+          document.getElementById('authPinInput').focus();
+        }, 120);
+      }
+
+      function handleAuthSubmit(event) {
+        event.preventDefault();
+        var pin = String(document.getElementById('authPinInput').value || '').trim();
+        var btn = document.getElementById('btnAuthSubmit');
+
+        if (!state.isPinConfigured) {
+          var confirmPin = String(document.getElementById('authPinConfirmInput').value || '').trim();
+          if (pin.length < 4) {
+            showToast('PIN minimal 4 karakter.', 'error');
+            return;
+          }
+          if (pin !== confirmPin) {
+            showToast('Konfirmasi PIN tidak cocok.', 'error');
+            return;
+          }
+          setButtonBusy(btn, true, 'Menyimpan...');
+          callGas(
+            'setupInitialAdminPin',
+            pin,
+            function (res) {
+              setButtonBusy(btn, false, null, 'Simpan & Masuk');
+              state.isPinConfigured = true;
+              state.adminToken = res.token;
+              sessionStorage.setItem('banpdm_admin_token', res.token);
+              closeModal('authModal');
+              switchView('admin');
+              loadAdminDashboard(true);
+              showToast('PIN Admin berhasil dibuat!', 'success');
+            },
+            function (err) {
+              setButtonBusy(btn, false, null, 'Simpan & Masuk');
+              showToast(err.message, 'error');
+            }
+          );
+          return;
+        }
+
+        if (!pin) {
+          showToast('Silakan masukkan PIN Admin.', 'error');
+          return;
+        }
+
+        setButtonBusy(btn, true, 'Memeriksa...');
+        callGas(
+          'loginAdmin',
+          pin,
+          function (res) {
+            setButtonBusy(btn, false, null, 'Masuk');
+            state.adminToken = res.token;
+            sessionStorage.setItem('banpdm_admin_token', res.token);
+            closeModal('authModal');
+            switchView('admin');
+            loadAdminDashboard(true);
+            showToast('Berhasil masuk Panel Admin.', 'success');
+          },
+          function (err) {
+            setButtonBusy(btn, false, null, 'Masuk');
+            showToast(err.message, 'error');
+          }
+        );
+      }
+
+      /* ======================================================================
+       * ADMIN DASHBOARD & CLIENT-SIDE CACHE
+       * ====================================================================== */
+
+      function switchAdminTab(tabName) {
+        state.adminTab = tabName;
+        var tabBtns = document.querySelectorAll('[data-admin-tab]');
+        for (var i = 0; i < tabBtns.length; i++) {
+          var isMatch = tabBtns[i].getAttribute('data-admin-tab') === tabName;
+          if (isMatch) tabBtns[i].classList.add('active');
+          else tabBtns[i].classList.remove('active');
+        }
+
+        document.getElementById('adminTabForms').classList.toggle('hidden', tabName !== 'forms');
+        document.getElementById('adminTabResponses').classList.toggle('hidden', tabName !== 'responses');
+        document.getElementById('adminTabSettings').classList.toggle('hidden', tabName !== 'settings');
+
+        if (tabName === 'settings') {
+          populateSettingsForm();
+        } else if (tabName === 'responses' && state.rekapQuery.formId) {
+          loadRekapResponses(false);
+        }
+      }
+
+      function loadAdminDashboard(forceRefresh) {
+        if (!forceRefresh && appCache.adminDashboard) {
+          renderAdminDashboard(appCache.adminDashboard);
+          return;
+        }
+
+        callGas(
+          'getAdminDashboardData',
+          {
+            token: state.adminToken,
+            search: state.formQuery.search,
+            statusFilter: state.formQuery.statusFilter,
+            limit: state.formQuery.limit,
+            offset: state.formQuery.offset
+          },
+          function (res) {
+            if (res.webAppUrl) SERVER_WEBAPP_URL = res.webAppUrl;
+            if (res.settings) {
+              appCache.settings = res.settings;
+              applySettingsToUi();
+            }
+            appCache.adminDashboard = res;
+            renderAdminDashboard(res);
+          },
+          function (err) {
+            handleAdminError(err);
+          }
+        );
+      }
+
+      function handleAdminError(err) {
+        var msg = (err && err.message) ? err.message : 'Terjadi kesalahan.';
+        showToast(msg, 'error');
+        if (msg.toLowerCase().indexOf('sesi admin') !== -1) {
+          state.adminToken = '';
+          sessionStorage.removeItem('banpdm_admin_token');
+          openAuthModal();
+        }
+      }
+
+      function renderAdminDashboard(data) {
+        var m = data.metrics || { totalForms: 0, activeForms: 0, totalSubmissions: 0 };
+        document.getElementById('metricTotalForms').textContent = m.totalForms;
+        document.getElementById('metricActiveForms').textContent = m.activeForms;
+        document.getElementById('metricTotalSubmisi').textContent = m.totalSubmissions;
+
+        // Populate Rekap selector
+        var rekapSel = document.getElementById('rekapFormSelect');
+        var prevSelected = state.rekapQuery.formId || rekapSel.value;
+        var summaryList = data.allFormsSummary || [];
+        var optHtml = '<option value="">-- Pilih Formulir --</option>';
+        for (var s = 0; s < summaryList.length; s++) {
+          var sf = summaryList[s];
+          optHtml += '<option value="' + escHtml(sf.formId) + '">' + escHtml(sf.judul) + ' (' + sf.totalRespon + ')</option>';
+        }
+        rekapSel.innerHTML = optHtml;
+        if (prevSelected) {
+          rekapSel.value = prevSelected;
+        }
+
+        // Render Forms Table
+        var tbody = document.getElementById('adminFormsTbody');
+        var forms = data.forms || [];
+        if (!forms.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada formulir yang sesuai filter.</td></tr>';
+        } else {
+          var rowsHtml = '';
+          for (var i = 0; i < forms.length; i++) {
+            var f = forms[i];
+            var badgeClass = (f.status === 'Aktif') ? 'badge-success' : 'badge-muted';
+            var toggleLabel = (f.status === 'Aktif') ? 'Nonaktifkan' : 'Aktifkan';
+            rowsHtml += '<tr>' +
+              '<td><div style="font-weight:700; color:var(--text-main);">' + escHtml(f.judul) + '</div><div style="font-size:12px; color:var(--text-light);">' + escHtml(f.formId) + ' &bull; Tab: ' + escHtml(f.namaSheetRespon) + '</div></td>' +
+              '<td><span class="badge badge-navy">' + escHtml(f.kategori) + '</span></td>' +
+              '<td>' + (f.kolom ? f.kolom.length : 0) + ' kolom</td>' +
+              '<td><strong>' + (f.totalRespon || 0) + '</strong> data</td>' +
+              '<td><span class="badge ' + badgeClass + '">' + escHtml(f.status) + '</span></td>' +
+              '<td><div style="display:flex; flex-wrap:wrap; gap:6px;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-form-action="share" data-id="' + escHtml(f.formId) + '">QR &amp; Link</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-form-action="edit" data-id="' + escHtml(f.formId) + '">Edit Kolom</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-form-action="rekap" data-id="' + escHtml(f.formId) + '">Rekap</button>' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-form-action="toggle" data-id="' + escHtml(f.formId) + '">' + toggleLabel + '</button>' +
+              '</div></td>' +
+            '</tr>';
+          }
+          tbody.innerHTML = rowsHtml;
+        }
+
+        renderPaginationBar(
+          'adminFormsPagination',
+          data.filteredTotal,
+          data.limit,
+          data.offset,
+          function (newOffset) {
+            state.formQuery.offset = newOffset;
+            loadAdminDashboard(true);
+          }
+        );
+      }
+
+      /* ======================================================================
+       * FORM BUILDER (DYNAMIC COLUMNS)
+       * ====================================================================== */
+
+      function findAdminFormById(formId) {
+        if (!appCache.adminDashboard || !appCache.adminDashboard.forms) return null;
+        var list = appCache.adminDashboard.forms;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].formId === formId) return list[i];
+        }
+        return null;
+      }
+
+      function openFormBuilder(existingForm) {
+        if (existingForm) {
+          document.getElementById('builderModalTitle').textContent = 'Edit Formulir: ' + existingForm.formId;
+          document.getElementById('builderFormId').value = existingForm.formId;
+          document.getElementById('builderJudul').value = existingForm.judul;
+          document.getElementById('builderKategori').value = existingForm.kategori || 'Lainnya';
+          document.getElementById('builderDeskripsi').value = existingForm.deskripsi || '';
+          document.getElementById('builderStatus').value = existingForm.status || 'Aktif';
+          state.builderFields = JSON.parse(JSON.stringify(existingForm.kolom || []));
+        } else {
+          document.getElementById('builderModalTitle').textContent = 'Buat Formulir Baru';
+          document.getElementById('builderFormId').value = '';
+          document.getElementById('builderJudul').value = '';
+          document.getElementById('builderKategori').value = 'Daftar Hadir';
+          document.getElementById('builderDeskripsi').value = '';
+          document.getElementById('builderStatus').value = 'Aktif';
+          state.builderFields = [
+            { id: '', label: 'Nama Lengkap', tipe: 'text', wajib: true, opsi: [], placeholder: 'Masukkan nama lengkap' },
+            { id: '', label: 'Instansi / Unit Kerja', tipe: 'text', wajib: true, opsi: [], placeholder: 'Nama instansi / sekolah' }
+          ];
+        }
+        renderBuilderFields();
+        openModal('formBuilderModal');
+      }
+
+      function syncBuilderFieldsFromDom() {
+        var cards = document.querySelectorAll('#builderFieldsList .builder-col-card');
+        var updated = [];
+        for (var i = 0; i < cards.length; i++) {
+          var idx = Number(cards[i].getAttribute('data-idx'));
+          var prev = state.builderFields[idx] || {};
+          var labelEl = cards[i].querySelector('[data-bf="label"]');
+          var tipeEl = cards[i].querySelector('[data-bf="tipe"]');
+          var wajibEl = cards[i].querySelector('[data-bf="wajib"]');
+          var phEl = cards[i].querySelector('[data-bf="placeholder"]');
+          var opsiEl = cards[i].querySelector('[data-bf="opsi"]');
+
+          var rawOpsi = opsiEl ? String(opsiEl.value || '').split(',') : [];
+          var cleanOpsi = [];
+          for (var o = 0; o < rawOpsi.length; o++) {
+            var trimmed = rawOpsi[o].trim();
+            if (trimmed) cleanOpsi.push(trimmed);
+          }
+
+          updated.push({
+            id: prev.id || '',
+            colIndex: prev.colIndex,
+            label: labelEl ? labelEl.value : '',
+            tipe: tipeEl ? tipeEl.value : 'text',
+            wajib: wajibEl ? wajibEl.checked : false,
+            placeholder: phEl ? phEl.value : '',
+            opsi: cleanOpsi
+          });
+        }
+        state.builderFields = updated;
+      }
+
+      function renderBuilderFields() {
+        var wrap = document.getElementById('builderFieldsList');
+        var fields = state.builderFields;
+        if (!fields.length) {
+          wrap.innerHTML = '<div class="empty-state" style="padding:20px;">Belum ada kolom. Klik "Tambah Kolom" di atas.</div>';
+          return;
+        }
+
+        var types = ['text', 'textarea', 'number', 'date', 'email', 'tel', 'select', 'radio', 'checkbox', 'signature'];
+        var html = '';
+
+        for (var i = 0; i < fields.length; i++) {
+          var f = fields[i];
+          var needsOpsi = (f.tipe === 'select' || f.tipe === 'radio' || f.tipe === 'checkbox');
+          var typeOptsHtml = '';
+          for (var t = 0; t < types.length; t++) {
+            var tp = types[t];
+            typeOptsHtml += '<option value="' + tp + '"' + (f.tipe === tp ? ' selected' : '') + '>' + escHtml(getFieldTypeLabel(tp)) + '</option>';
+          }
+
+          html += '<div class="builder-col-card" data-idx="' + i + '">' +
+            '<div class="builder-col-grid">' +
+              '<div>' +
+                '<label class="field-label" style="font-size:12px;">Judul Kolom #' + (i + 1) + '</label>' +
+                '<input type="text" class="input-control" data-bf="label" value="' + escHtml(f.label) + '" placeholder="Misal: Nama Lengkap" required>' +
+              '</div>' +
+              '<div>' +
+                '<label class="field-label" style="font-size:12px;">Tipe Jawaban</label>' +
+                '<select class="input-control" data-bf="tipe">' + typeOptsHtml + '</select>' +
+              '</div>' +
+              '<div style="display:flex; gap:4px;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-bf-action="up" data-idx="' + i + '" title="Geser Naik"' + (i === 0 ? ' disabled' : '') + '>&uarr;</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-bf-action="down" data-idx="' + i + '" title="Geser Turun"' + (i === fields.length - 1 ? ' disabled' : '') + '>&darr;</button>' +
+                '<button type="button" class="btn btn-danger btn-sm" data-bf-action="remove" data-idx="' + i + '" title="Hapus Kolom">&times;</button>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:10px;">' +
+              '<label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; cursor:pointer;">' +
+                '<input type="checkbox" data-bf="wajib"' + (f.wajib ? ' checked' : '') + '> Wajib Diisi' +
+              '</label>' +
+              (needsOpsi
+                ? '<input type="text" class="input-control" data-bf="opsi" value="' + escHtml((f.opsi || []).join(', ')) + '" placeholder="Pilihan dipisah koma (misal: Hadir, Izin, Sakit)" style="flex:1; min-width:200px; padding:7px 10px; font-size:13px;">'
+                : (f.tipe !== 'signature'
+                    ? '<input type="text" class="input-control" data-bf="placeholder" value="' + escHtml(f.placeholder || '') + '" placeholder="Teks petunjuk pengisian (opsional)" style="flex:1; min-width:200px; padding:7px 10px; font-size:13px;">'
+                    : '<span style="font-size:12px; color:var(--text-muted);">Menampilkan area tanda tangan digital di layar peserta.</span>'
+                  )
+              ) +
+            '</div>' +
+          '</div>';
+        }
+
+        wrap.innerHTML = html;
+      }
+
+      function handleSaveFormBuilder(event) {
+        event.preventDefault();
+        syncBuilderFieldsFromDom();
+
+        var judul = String(document.getElementById('builderJudul').value || '').trim();
+        if (!judul) {
+          showToast('Judul formulir wajib diisi.', 'error');
+          return;
+        }
+        if (!state.builderFields.length) {
+          showToast('Minimal harus ada 1 kolom pertanyaan.', 'error');
+          return;
+        }
+        for (var i = 0; i < state.builderFields.length; i++) {
+          var bf = state.builderFields[i];
+          if (!String(bf.label || '').trim()) {
+            showToast('Judul Kolom #' + (i + 1) + ' tidak boleh kosong.', 'error');
+            return;
+          }
+          if ((bf.tipe === 'select' || bf.tipe === 'radio' || bf.tipe === 'checkbox') && (!bf.opsi || !bf.opsi.length)) {
+            showToast('Kolom "' + bf.label + '" butuh minimal 1 pilihan opsi (pisahkan dengan koma).', 'error');
+            return;
+          }
+        }
+
+        var btn = document.getElementById('btnSaveFormBuilder');
+        setButtonBusy(btn, true, 'Menyimpan...');
+
+        var payload = {
+          token: state.adminToken,
+          formId: String(document.getElementById('builderFormId').value || '').trim(),
+          judul: judul,
+          kategori: String(document.getElementById('builderKategori').value || 'Lainnya'),
+          deskripsi: String(document.getElementById('builderDeskripsi').value || ''),
+          status: String(document.getElementById('builderStatus').value || 'Aktif'),
+          kolom: state.builderFields
+        };
+
+        callGas(
+          'saveFormConfig',
+          payload,
+          function () {
+            setButtonBusy(btn, false, null, 'Simpan Formulir');
+            closeModal('formBuilderModal');
+            // Invalidasi cache & muat ulang
+            appCache.adminDashboard = null;
+            appCache.publicForms = null;
+            appCache.responsesByKey = {};
+            loadAdminDashboard(true);
+            refreshPublicFormsCache();
+            showToast('Konfigurasi formulir berhasil disimpan!', 'success');
+          },
+          function (err) {
+            setButtonBusy(btn, false, null, 'Simpan Formulir');
+            handleAdminError(err);
+          }
+        );
+      }
+
+      function refreshPublicFormsCache() {
+        callGas('getPublicBootstrap', '', function (res) {
+          appCache.publicForms = res.activeForms || [];
+        });
+      }
+
+      function handleToggleFormStatus(formId) {
+        // Optimistic UI update
+        var target = findAdminFormById(formId);
+        if (target) {
+          target.status = (target.status === 'Aktif') ? 'Nonaktif' : 'Aktif';
+          renderAdminDashboard(appCache.adminDashboard);
+        }
+
+        callGas(
+          'toggleFormStatus',
+          { token: state.adminToken, formId: formId },
+          function (res) {
+            appCache.adminDashboard = null;
+            appCache.publicForms = null;
+            loadAdminDashboard(true);
+            refreshPublicFormsCache();
+            showToast('Status formulir diubah menjadi ' + res.status + '.', 'success');
+          },
+          function (err) {
+            appCache.adminDashboard = null;
+            loadAdminDashboard(true);
+            handleAdminError(err);
+          }
+        );
+      }
+
+      /* ======================================================================
+       * SHARE MODAL (QR CODE & COPY LINK)
+       * ====================================================================== */
+
+      function openShareModal(form) {
+        state.activeShareForm = form;
+        var baseUrl = hasGasBackend()
+          ? (SERVER_WEBAPP_URL || window.location.href.split('?')[0])
+          : (window.location.origin + window.location.pathname);
+        var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
+        var formUrl = baseUrl + sep + 'form=' + encodeURIComponent(form.formId);
+
+        document.getElementById('shareFormTitle').textContent = form.judul;
+        document.getElementById('shareFormIdLabel').textContent = form.formId + ' (' + form.kategori + ')';
+        document.getElementById('shareLinkInput').value = formUrl;
+
+        var qrWrap = document.getElementById('shareQrContainer');
+        qrWrap.innerHTML = '';
+
+        if (typeof qrcode !== 'undefined') {
+          var qr = qrcode(0, 'M');
+          qr.addData(formUrl);
+          qr.make();
+          var modCount = qr.getModuleCount();
+          var size = 196;
+          var cell = Math.floor(size / modCount);
+          var realSize = cell * modCount;
+
+          var canvas = document.createElement('canvas');
+          canvas.id = 'generatedQrCanvas';
+          canvas.width = realSize;
+          canvas.height = realSize;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, realSize, realSize);
+          ctx.fillStyle = '#0F172A';
+          for (var r = 0; r < modCount; r++) {
+            for (var c = 0; c < modCount; c++) {
+              if (qr.isDark(r, c)) {
+                ctx.fillRect(c * cell, r * cell, cell, cell);
+              }
+            }
+          }
+          qrWrap.appendChild(canvas);
+        } else {
+          qrWrap.innerHTML = '<div style="font-size:12.5px; color:var(--text-muted); padding:16px;">QR Code otomatis membutuhkan koneksi internet untuk memuat generator. Anda tetap dapat menyalin link di bawah ini.</div>';
+        }
+
+        openModal('shareModal');
+      }
+
+      /* ======================================================================
+       * REKAP RESPONSES, EXPORT CSV & PRINT PDF DAFTAR HADIR
+       * ====================================================================== */
+
+      function getRekapCacheKey() {
+        var q = state.rekapQuery;
+        return [q.formId, q.search, q.dateFrom, q.dateTo, q.limit, q.offset].join('|');
+      }
+
+      function loadRekapResponses(forceRefresh) {
+        var formId = state.rekapQuery.formId;
+        if (!formId) {
+          document.getElementById('rekapThead').innerHTML = '';
+          document.getElementById('rekapTbody').innerHTML = '<tr><td style="text-align:center; padding:28px; color:var(--text-muted);">Silakan pilih formulir terlebih dahulu.</td></tr>';
+          document.getElementById('rekapPagination').innerHTML = '';
+          return;
+        }
+
+        var key = getRekapCacheKey();
+        if (!forceRefresh && appCache.responsesByKey[key]) {
+          renderRekapTable(appCache.responsesByKey[key]);
+          return;
+        }
+
+        document.getElementById('rekapSummaryText').textContent = 'Memuat data dari Google Sheets...';
+        callGas(
+          'getFormResponses',
+          {
+            token: state.adminToken,
+            formId: formId,
+            search: state.rekapQuery.search,
+            dateFrom: state.rekapQuery.dateFrom,
+            dateTo: state.rekapQuery.dateTo,
+            limit: state.rekapQuery.limit,
+            offset: state.rekapQuery.offset
+          },
+          function (res) {
+            appCache.responsesByKey[key] = res;
+            renderRekapTable(res);
+          },
+          function (err) {
+            document.getElementById('rekapSummaryText').textContent = 'Gagal memuat data.';
+            handleAdminError(err);
+          }
+        );
+      }
+
+      function renderRekapTable(data) {
+        var form = data.form;
+        var cols = form.kolom || [];
+        var rows = data.rows || [];
+
+        document.getElementById('rekapSummaryText').textContent =
+          'Menampilkan ' + rows.length + ' dari ' + data.filteredCount + ' hasil filter (Total keseluruhan: ' + data.totalCount + ' data).';
+
+        var theadHtml = '<tr><th>No. Bukti &amp; Waktu</th>';
+        for (var c = 0; c < cols.length; c++) {
+          theadHtml += '<th>' + escHtml(cols[c].label) + '</th>';
+        }
+        theadHtml += '<th>Aksi</th></tr>';
+        document.getElementById('rekapThead').innerHTML = theadHtml;
+
+        if (!rows.length) {
+          document.getElementById('rekapTbody').innerHTML = '<tr><td colspan="' + (cols.length + 2) + '" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada data pengisian pada filter ini.</td></tr>';
+        } else {
+          var tbodyHtml = '';
+          for (var r = 0; r < rows.length; r++) {
+            var item = rows[r];
+            tbodyHtml += '<tr>';
+            tbodyHtml += '<td><div style="font-weight:700;">' + escHtml(item.submisiId) + '</div><div style="font-size:11.5px; color:var(--text-muted);">' + escHtml(item.waktuIsi) + '</div></td>';
+
+            for (var k = 0; k < cols.length; k++) {
+              var colDef = cols[k];
+              var val = (item.values && item.values[colDef.id]) ? item.values[colDef.id] : '';
+              if (colDef.tipe === 'signature' && val && val.indexOf('data:image/') === 0) {
+                tbodyHtml += '<td><img class="sig-thumb" src="' + escHtml(val) + '" alt="TTD" data-preview-sig="' + escHtml(item.submisiId) + '" data-col-id="' + escHtml(colDef.id) + '"></td>';
+              } else {
+                tbodyHtml += '<td>' + (val ? escHtml(val) : '<span style="color:var(--text-light);">-</span>') + '</td>';
+              }
+            }
+
+            tbodyHtml += '<td><button type="button" class="btn btn-danger btn-sm" data-delete-submisi="' + escHtml(item.submisiId) + '">Hapus</button></td>';
+            tbodyHtml += '</tr>';
+          }
+          document.getElementById('rekapTbody').innerHTML = tbodyHtml;
+        }
+
+        renderPaginationBar(
+          'rekapPagination',
+          data.filteredCount,
+          data.limit,
+          data.offset,
+          function (newOffset) {
+            state.rekapQuery.offset = newOffset;
+            loadRekapResponses(false);
+          }
+        );
+      }
+
+      function handleDeleteSubmisi(submisiId) {
+        var formId = state.rekapQuery.formId;
+        if (!formId) return;
+        askConfirm(
+          'Hapus Data Peserta',
+          'Yakin ingin menghapus data dengan nomor bukti ' + submisiId + ' dari Google Sheets? Tindakan ini tidak dapat dibatalkan.',
+          function () {
+            callGas(
+              'deleteFormResponse',
+              { token: state.adminToken, formId: formId, submisiId: submisiId },
+              function () {
+                appCache.responsesByKey = {};
+                appCache.adminDashboard = null;
+                loadRekapResponses(true);
+                loadAdminDashboard(true);
+                showToast('Data berhasil dihapus.', 'success');
+              },
+              function (err) {
+                handleAdminError(err);
+              }
+            );
+          }
+        );
+      }
+
+      function handleExportCsv() {
+        var formId = state.rekapQuery.formId;
+        if (!formId) {
+          showToast('Pilih formulir terlebih dahulu.', 'error');
+          return;
+        }
+        var btn = document.getElementById('btnExportCsv');
+        setButtonBusy(btn, true, 'Menyiapkan CSV...');
+
+        callGas(
+          'exportFormResponsesAll',
+          {
+            token: state.adminToken,
+            formId: formId,
+            search: state.rekapQuery.search,
+            dateFrom: state.rekapQuery.dateFrom,
+            dateTo: state.rekapQuery.dateTo
+          },
+          function (res) {
+            setButtonBusy(btn, false);
+            var cols = res.form.kolom || [];
+            var rows = res.rows || [];
+            if (!rows.length) {
+              showToast('Tidak ada data untuk diunduh.', 'error');
+              return;
+            }
+
+            function csvCell(v) {
+              var s = String(v == null ? '' : v).replace(/"/g, '""');
+              return '"' + s + '"';
+            }
+
+            var headerLine = [csvCell('SubmisiId'), csvCell('WaktuIsi')];
+            for (var c = 0; c < cols.length; c++) {
+              headerLine.push(csvCell(cols[c].label));
+            }
+            var csvLines = [headerLine.join(',')];
+
+            for (var r = 0; r < rows.length; r++) {
+              var row = rows[r];
+              var cells = [csvCell(row.submisiId), csvCell(row.waktuIsi)];
+              for (var k = 0; k < cols.length; k++) {
+                var colDef = cols[k];
+                var val = (row.values && row.values[colDef.id]) ? row.values[colDef.id] : '';
+                if (colDef.tipe === 'signature') {
+                  val = val ? '[Tanda Tangan Digital Tersimpan]' : '';
+                }
+                cells.push(csvCell(val));
+              }
+              csvLines.push(cells.join(','));
+            }
+
+            var blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'Rekap-' + res.form.formId + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('File CSV berhasil diunduh.', 'success');
+          },
+          function (err) {
+            setButtonBusy(btn, false);
+            handleAdminError(err);
+          }
+        );
+      }
+
+      function handlePrintPdf() {
+        var formId = state.rekapQuery.formId;
+        if (!formId) {
+          showToast('Pilih formulir terlebih dahulu.', 'error');
+          return;
+        }
+        var btn = document.getElementById('btnPrintPdf');
+        setButtonBusy(btn, true, 'Menyiapkan Cetak...');
+
+        callGas(
+          'exportFormResponsesAll',
+          {
+            token: state.adminToken,
+            formId: formId,
+            search: state.rekapQuery.search,
+            dateFrom: state.rekapQuery.dateFrom,
+            dateTo: state.rekapQuery.dateTo
+          },
+          function (res) {
+            setButtonBusy(btn, false);
+            var cols = res.form.kolom || [];
+            var rows = res.rows || [];
+            if (!rows.length) {
+              showToast('Tidak ada data untuk dicetak.', 'error');
+              return;
+            }
+
+            var s = appCache.settings || {};
+            var logoMarkup = s.logoData
+              ? '<img src="' + escHtml(s.logoData) + '" alt="Logo BAN PDM">'
+              : getDefaultBanPdmLogoSvg();
+
+            var html = '<div class="print-kop">' +
+              '<div class="print-kop-logo">' + logoMarkup + '</div>' +
+              '<div>' +
+                '<div style="font-size:16px; font-weight:700; color:#1E3A8A;">' + escHtml(s.namaInstansi || 'BAN PDM') + '</div>' +
+                '<div style="font-size:12px; color:#475569;">' + escHtml(s.subjudulInstansi || '') + '</div>' +
+                '<div style="font-size:14px; font-weight:700; margin-top:4px;">' + escHtml(res.form.judul) + '</div>' +
+              '</div>' +
+            '</div>';
+
+            html += '<div style="font-size:11px; margin-bottom:10px; color:#475569;">Total Peserta: ' + rows.length + ' &bull; ID Form: ' + escHtml(res.form.formId) + '</div>';
+            html += '<table class="print-table"><thead><tr><th style="width:36px;">No</th><th>Waktu</th>';
+            for (var c = 0; c < cols.length; c++) {
+              html += '<th>' + escHtml(cols[c].label) + '</th>';
+            }
+            html += '</tr></thead><tbody>';
+
+            for (var r = 0; r < rows.length; r++) {
+              var item = rows[r];
+              html += '<tr><td>' + (r + 1) + '</td><td>' + escHtml(item.waktuIsi) + '</td>';
+              for (var k = 0; k < cols.length; k++) {
+                var colDef = cols[k];
+                var val = (item.values && item.values[colDef.id]) ? item.values[colDef.id] : '';
+                if (colDef.tipe === 'signature' && val && val.indexOf('data:image/') === 0) {
+                  html += '<td><img class="print-sig-img" src="' + escHtml(val) + '" alt="TTD"></td>';
+                } else {
+                  html += '<td>' + escHtml(val || '-') + '</td>';
+                }
+              }
+              html += '</tr>';
+            }
+            html += '</tbody></table>';
+
+            document.getElementById('printSection').innerHTML = html;
+            setTimeout(function () {
+              window.print();
+            }, 150);
+          },
+          function (err) {
+            setButtonBusy(btn, false);
+            handleAdminError(err);
+          }
+        );
+      }
+
+      /* ======================================================================
+       * SETTINGS (LOGO BAN PDM UPLOAD & PIN CHANGE)
+       * ====================================================================== */
+
+      var pendingLogoData = '';
+
+      function populateSettingsForm() {
+        var s = appCache.settings || {};
+        document.getElementById('settingNamaInstansi').value = s.namaInstansi || 'BAN PDM';
+        document.getElementById('settingSubjudul').value = s.subjudulInstansi || '';
+        pendingLogoData = s.logoData || '';
+        document.getElementById('settingLogoUrl').value = (pendingLogoData.indexOf('https://') === 0) ? pendingLogoData : '';
+        renderLogoInto(document.getElementById('settingLogoPreview'), pendingLogoData);
+      }
+
+      function handleLogoFileSelected(event) {
+        var file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          var img = new Image();
+          img.onload = function () {
+            var maxW = 220;
+            var scale = img.width > maxW ? (maxW / img.width) : 1;
+            var w = Math.max(1, Math.round(img.width * scale));
+            var h = Math.max(1, Math.round(img.height * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            var compressed = canvas.toDataURL('image/png');
+            if (compressed.length > 45000) {
+              compressed = canvas.toDataURL('image/jpeg', 0.85);
+            }
+            if (compressed.length > 46000) {
+              showToast('File logo terlalu kompleks/besar. Coba gambar PNG yang lebih sederhana.', 'error');
+              return;
+            }
+            pendingLogoData = compressed;
+            document.getElementById('settingLogoUrl').value = '';
+            renderLogoInto(document.getElementById('settingLogoPreview'), pendingLogoData);
+            showToast('Pratinjau logo siap. Klik "Simpan Pengaturan" untuk menerapkan.', 'success');
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function handleSaveSettings(event) {
+        event.preventDefault();
+        var urlInput = String(document.getElementById('settingLogoUrl').value || '').trim();
+        var finalLogo = urlInput || pendingLogoData;
+
+        var btn = document.getElementById('btnSaveSettings');
+        setButtonBusy(btn, true, 'Menyimpan...');
+
+        callGas(
+          'saveSystemSettings',
+          {
+            token: state.adminToken,
+            namaInstansi: document.getElementById('settingNamaInstansi').value,
+            subjudulInstansi: document.getElementById('settingSubjudul').value,
+            logoData: finalLogo
+          },
+          function (res) {
+            setButtonBusy(btn, false, null, 'Simpan Pengaturan');
+            appCache.settings = res.settings;
+            appCache.adminDashboard = null;
+            applySettingsToUi();
+            showToast('Pengaturan & Logo BAN PDM berhasil disimpan!', 'success');
+          },
+          function (err) {
+            setButtonBusy(btn, false, null, 'Simpan Pengaturan');
+            handleAdminError(err);
+          }
+        );
+      }
+
+      function handleChangePinSubmit(event) {
+        event.preventDefault();
+        var oldPin = String(document.getElementById('inputOldPin').value || '').trim();
+        var newPin = String(document.getElementById('inputNewPin').value || '').trim();
+        var confirmPin = String(document.getElementById('inputConfirmNewPin').value || '').trim();
+
+        if (!oldPin || newPin.length < 4) {
+          showToast('PIN lama wajib diisi dan PIN baru minimal 4 karakter.', 'error');
+          return;
+        }
+        if (newPin !== confirmPin) {
+          showToast('Konfirmasi PIN baru tidak cocok.', 'error');
+          return;
+        }
+
+        var btn = document.getElementById('btnSaveNewPin');
+        setButtonBusy(btn, true, 'Memperbarui...');
+
+        callGas(
+          'changeAdminPin',
+          { token: state.adminToken, oldPin: oldPin, newPin: newPin },
+          function () {
+            setButtonBusy(btn, false, null, 'Ubah PIN Admin');
+            document.getElementById('changePinForm').reset();
+            showToast('PIN Admin berhasil diubah.', 'success');
+          },
+          function (err) {
+            setButtonBusy(btn, false, null, 'Ubah PIN Admin');
+            handleAdminError(err);
+          }
+        );
+      }
+
+      /* ======================================================================
+       * SHARED PAGINATION HELPER
+       * ====================================================================== */
+
+      function renderPaginationBar(containerId, total, limit, offset, onPageChange) {
+        var el = document.getElementById(containerId);
+        if (!total || total <= limit) {
+          el.innerHTML = total ? ('<div>Total ' + total + ' item</div>') : '';
+          return;
+        }
+        var currentPage = Math.floor(offset / limit) + 1;
+        var totalPages = Math.ceil(total / limit);
+
+        el.innerHTML = '<div>Halaman ' + currentPage + ' dari ' + totalPages + ' (' + total + ' data)</div>' +
+          '<div style="display:flex; gap:6px;">' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-pg="prev"' + (offset <= 0 ? ' disabled' : '') + '>Sebelumnya</button>' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-pg="next"' + (offset + limit >= total ? ' disabled' : '') + '>Berikutnya</button>' +
+          '</div>';
+
+        var prevBtn = el.querySelector('[data-pg="prev"]');
+        var nextBtn = el.querySelector('[data-pg="next"]');
+        if (prevBtn) prevBtn.addEventListener('click', function () { onPageChange(Math.max(0, offset - limit)); });
+        if (nextBtn) nextBtn.addEventListener('click', function () { onPageChange(offset + limit); });
+      }
+
+      /* ======================================================================
+       * EVENT DELEGATION & DOM BINDINGS
+       * ====================================================================== */
+
+      document.addEventListener('click', function (e) {
+        // Navbar switch
+        var navBtn = e.target.closest('[data-nav]');
+        if (navBtn) {
+          var target = navBtn.getAttribute('data-nav');
+          if (target === 'admin') {
+            enterAdminFlow();
+          } else {
+            renderPublicList();
+            switchView('public');
+          }
+          return;
+        }
+
+        // Open public form card
+        var openFormBtn = e.target.closest('[data-open-form]');
+        if (openFormBtn) {
+          var fId = openFormBtn.getAttribute('data-open-form');
+          var list = appCache.publicForms || [];
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].formId === fId) {
+              openPublicForm(list[i]);
+              break;
+            }
+          }
+          return;
+        }
+
+        // Clear signature pad
+        var clearSigBtn = e.target.closest('[data-clear-sig]');
+        if (clearSigBtn) {
+          var sigFldId = clearSigBtn.getAttribute('data-clear-sig');
+          if (state.signaturePads[sigFldId]) {
+            state.signaturePads[sigFldId].clear();
+          }
+          return;
+        }
+
+        // Close modal
+        var closeBtn = e.target.closest('[data-close-modal]');
+        if (closeBtn) {
+          closeModal(closeBtn.getAttribute('data-close-modal'));
+          return;
+        }
+
+        // Admin tabs
+        var tabBtn = e.target.closest('[data-admin-tab]');
+        if (tabBtn) {
+          switchAdminTab(tabBtn.getAttribute('data-admin-tab'));
+          return;
+        }
+
+        // Admin form actions
+        var formActionBtn = e.target.closest('[data-form-action]');
+        if (formActionBtn) {
+          var action = formActionBtn.getAttribute('data-form-action');
+          var id = formActionBtn.getAttribute('data-id');
+          var formObj = findAdminFormById(id);
+          if (action === 'edit' && formObj) {
+            openFormBuilder(formObj);
+          } else if (action === 'share' && formObj) {
+            openShareModal(formObj);
+          } else if (action === 'toggle') {
+            handleToggleFormStatus(id);
+          } else if (action === 'rekap') {
+            state.rekapQuery.formId = id;
+            state.rekapQuery.offset = 0;
+            document.getElementById('rekapFormSelect').value = id;
+            switchAdminTab('responses');
+          }
+          return;
+        }
+
+        // Builder field actions (up, down, remove)
+        var bfActionBtn = e.target.closest('[data-bf-action]');
+        if (bfActionBtn) {
+          syncBuilderFieldsFromDom();
+          var bfAct = bfActionBtn.getAttribute('data-bf-action');
+          var idx = Number(bfActionBtn.getAttribute('data-idx'));
+          if (bfAct === 'up' && idx > 0) {
+            var tmpUp = state.builderFields[idx - 1];
+            state.builderFields[idx - 1] = state.builderFields[idx];
+            state.builderFields[idx] = tmpUp;
+          } else if (bfAct === 'down' && idx < state.builderFields.length - 1) {
+            var tmpDown = state.builderFields[idx + 1];
+            state.builderFields[idx + 1] = state.builderFields[idx];
+            state.builderFields[idx] = tmpDown;
+          } else if (bfAct === 'remove') {
+            state.builderFields.splice(idx, 1);
+          }
+          renderBuilderFields();
+          return;
+        }
+
+        // Preview signature image in Rekap
+        var sigImg = e.target.closest('[data-preview-sig]');
+        if (sigImg) {
+          var subId = sigImg.getAttribute('data-preview-sig');
+          document.getElementById('sigPreviewMeta').textContent = 'No. Bukti: ' + subId;
+          document.getElementById('sigPreviewImg').src = sigImg.getAttribute('src');
+          openModal('sigPreviewModal');
+          return;
+        }
+
+        // Delete submission row
+        var delSubBtn = e.target.closest('[data-delete-submisi]');
+        if (delSubBtn) {
+          handleDeleteSubmisi(delSubBtn.getAttribute('data-delete-submisi'));
+        }
+      });
+
+      // Builder field type change triggers re-render to toggle Opsi vs Placeholder input
+      document.getElementById('builderFieldsList').addEventListener('change', function (e) {
+        if (e.target && e.target.getAttribute('data-bf') === 'tipe') {
+          syncBuilderFieldsFromDom();
+          renderBuilderFields();
+        }
+      });
+
+      document.getElementById('brandHomeTrigger').addEventListener('click', function () {
+        renderPublicList();
+        switchView('public');
+      });
+
+      document.getElementById('navOverflowToggle').addEventListener('click', function () {
+        document.getElementById('navOverflowMenu').classList.toggle('open');
+      });
+
+      document.getElementById('btnBackToFormList').addEventListener('click', function () {
+        renderPublicList();
+      });
+
+      document.getElementById('btnFillAgain').addEventListener('click', function () {
+        if (state.selectedPublicForm) {
+          openPublicForm(state.selectedPublicForm);
+        }
+      });
+
+      document.getElementById('btnBackAfterSuccess').addEventListener('click', function () {
+        renderPublicList();
+      });
+
+      document.getElementById('dynamicPublicForm').addEventListener('submit', handlePublicFormSubmit);
+      document.getElementById('authModalForm').addEventListener('submit', handleAuthSubmit);
+      document.getElementById('formBuilderForm').addEventListener('submit', handleSaveFormBuilder);
+      document.getElementById('settingsForm').addEventListener('submit', handleSaveSettings);
+      document.getElementById('changePinForm').addEventListener('submit', handleChangePinSubmit);
+
+      document.getElementById('btnAdminRefresh').addEventListener('click', function () {
+        appCache.adminDashboard = null;
+        appCache.responsesByKey = {};
+        loadAdminDashboard(true);
+        if (state.adminTab === 'responses' && state.rekapQuery.formId) {
+          loadRekapResponses(true);
+        }
+        showToast('Menyegarkan data terbaru dari Google Sheets...', 'success');
+      });
+
+      document.getElementById('btnAdminLogout').addEventListener('click', function () {
+        var oldTok = state.adminToken;
+        state.adminToken = '';
+        sessionStorage.removeItem('banpdm_admin_token');
+        if (hasBackendAvailable() && oldTok) {
+          callGas('logoutAdmin', oldTok);
+        }
+        renderPublicList();
+        switchView('public');
+        showToast('Anda telah keluar dari Panel Admin.', 'success');
+      });
+
+      document.getElementById('btnNewForm').addEventListener('click', function () {
+        openFormBuilder(null);
+      });
+
+      document.getElementById('btnAddBuilderField').addEventListener('click', function () {
+        syncBuilderFieldsFromDom();
+        state.builderFields.push({
+          id: '',
+          label: '',
+          tipe: 'text',
+          wajib: true,
+          opsi: [],
+          placeholder: ''
+        });
+        renderBuilderFields();
+      });
+
+      document.getElementById('btnApplyFormSearch').addEventListener('click', function () {
+        state.formQuery.search = String(document.getElementById('adminFormSearch').value || '').trim();
+        state.formQuery.statusFilter = document.getElementById('adminFormStatusFilter').value;
+        state.formQuery.offset = 0;
+        loadAdminDashboard(true);
+      });
+
+      document.getElementById('rekapFormSelect').addEventListener('change', function () {
+        state.rekapQuery.formId = this.value;
+        state.rekapQuery.offset = 0;
+        loadRekapResponses(false);
+      });
+
+      document.getElementById('btnFilterRekap').addEventListener('click', function () {
+        state.rekapQuery.formId = document.getElementById('rekapFormSelect').value;
+        state.rekapQuery.search = String(document.getElementById('rekapSearchInput').value || '').trim();
+        state.rekapQuery.dateFrom = document.getElementById('rekapDateFrom').value;
+        state.rekapQuery.dateTo = document.getElementById('rekapDateTo').value;
+        state.rekapQuery.offset = 0;
+        loadRekapResponses(true);
+      });
+
+      document.getElementById('btnExportCsv').addEventListener('click', handleExportCsv);
+      document.getElementById('btnPrintPdf').addEventListener('click', handlePrintPdf);
+
+      document.getElementById('btnCopyShareLink').addEventListener('click', function () {
+        var inp = document.getElementById('shareLinkInput');
+        inp.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(inp.value).then(function () {
+            showToast('Link formulir disalin ke clipboard.', 'success');
+          }).catch(function () {
+            document.execCommand('copy');
+            showToast('Link formulir disalin.', 'success');
+          });
+        } else {
+          document.execCommand('copy');
+          showToast('Link formulir disalin.', 'success');
+        }
+      });
+
+      document.getElementById('btnDownloadQr').addEventListener('click', function () {
+        var canvas = document.getElementById('generatedQrCanvas');
+        if (!canvas) {
+          showToast('QR Code belum tersedia.', 'error');
+          return;
+        }
+        var link = document.createElement('a');
+        link.download = 'QR-' + (state.activeShareForm ? state.activeShareForm.formId : 'Form') + '.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      });
+
+      document.getElementById('settingLogoFile').addEventListener('change', handleLogoFileSelected);
+      document.getElementById('btnResetDefaultLogo').addEventListener('click', function () {
+        pendingLogoData = '';
+        document.getElementById('settingLogoUrl').value = '';
+        renderLogoInto(document.getElementById('settingLogoPreview'), '');
+        showToast('Logo dikembalikan ke bawaan BAN PDM. Klik "Simpan Pengaturan".', 'success');
+      });
+
+      document.getElementById('btnConfirmCancel').addEventListener('click', function () {
+        state.confirmCallback = null;
+        closeModal('confirmModal');
+      });
+
+      document.getElementById('btnConfirmOk').addEventListener('click', function () {
+        var cb = state.confirmCallback;
+        state.confirmCallback = null;
+        closeModal('confirmModal');
+        if (cb) cb();
+      });
+
+      // Jalankan saat halaman selesai dimuat
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>

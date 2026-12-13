@@ -1,0 +1,16 @@
+# Abaikan file dokumentasi, konfigurasi lokal, Vercel/GitHub, dan skrip pembantu agar tidak ikut di-push ke Google Apps Script
+*.md
+*.cmd
+*.ps1
+*.bat
+*.log
+.git/**
+.github/**
+.vercel/**
+node_modules/**
+.clasp.json
+.claspignore
+.gitignore
+vercel.json
+package.json
+package-lock.json

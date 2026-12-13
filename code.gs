@@ -1,0 +1,1140 @@
+/**
+ * code.gs — Backend Controller & Data API
+ * Portal Formulir Dinamis BAN PDM
+ */
+
+/**
+ * Mengembalikan definisi skema database dan pemetaan indeks kolom (0-based).
+ * Didefinisikan dalam fungsi agar aman terhadap urutan evaluasi file di Google Apps Script.
+ */
+function getAppSchema_() {
+  return {
+    TIMEZONE: 'Asia/Jakarta',
+    SHEETS: {
+      MASTER_FORM: 'MasterForm',
+      PENGATURAN: 'PengaturanSistem'
+    },
+    HEADERS: {
+      MASTER_FORM: [
+        'FormId',
+        'JudulForm',
+        'Kategori',
+        'Deskripsi',
+        'Status',
+        'NamaSheetRespon',
+        'KonfigurasiKolom',
+        'DibuatPada',
+        'DiperbaruiPada'
+      ],
+      PENGATURAN: ['Kunci', 'Nilai', 'DiperbaruiPada']
+    },
+    COL_FORM: {
+      FORM_ID: 0,
+      JUDUL: 1,
+      KATEGORI: 2,
+      DESKRIPSI: 3,
+      STATUS: 4,
+      NAMA_SHEET: 5,
+      KONFIG_KOLOM: 6,
+      DIBUAT_PADA: 7,
+      DIPERBARUI_PADA: 8
+    },
+    COL_SETTING: {
+      KUNCI: 0,
+      NILAI: 1,
+      DIPERBARUI_PADA: 2
+    },
+    COL_RESPON: {
+      SUBMISI_ID: 0,
+      WAKTU_ISI: 1
+    }
+  };
+}
+
+/**
+ * Entry point Web App Google Apps Script.
+ */
+function doGet(e) {
+  var requestedFormId = '';
+  if (e && e.parameter && e.parameter.form) {
+    requestedFormId = String(e.parameter.form).trim();
+  }
+
+  var template = HtmlService.createTemplateFromFile('index');
+  template.initialFormIdJson = JSON.stringify(requestedFormId);
+  template.webAppUrlJson = JSON.stringify(getWebAppBaseUrl_());
+
+  return template
+    .evaluate()
+    .setTitle('Portal Formulir Dinamis BAN PDM')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/**
+ * Endpoint REST/JSON API untuk frontend eksternal (seperti Vercel).
+ * Menerima body text/plain berisi JSON { action, arg } agar bebas kendala CORS preflight.
+ */
+function doPost(e) {
+  var responsePayload = { ok: false, error: 'Permintaan tidak valid.' };
+
+  try {
+    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    var parsed = JSON.parse(rawBody);
+    var action = String(parsed.action || '').trim();
+    var hasArg = parsed.hasOwnProperty('arg');
+    var arg = parsed.arg;
+
+    var actionHandlers = {
+      getPublicBootstrap: getPublicBootstrap,
+      submitFormResponse: submitFormResponse,
+      checkAdminAuthStatus: checkAdminAuthStatus,
+      setupInitialAdminPin: setupInitialAdminPin,
+      loginAdmin: loginAdmin,
+      logoutAdmin: logoutAdmin,
+      changeAdminPin: changeAdminPin,
+      getAdminDashboardData: getAdminDashboardData,
+      saveFormConfig: saveFormConfig,
+      toggleFormStatus: toggleFormStatus,
+      getFormResponses: getFormResponses,
+      exportFormResponsesAll: exportFormResponsesAll,
+      deleteFormResponse: deleteFormResponse,
+      saveSystemSettings: saveSystemSettings
+    };
+
+    if (!actionHandlers.hasOwnProperty(action)) {
+      throw new Error('Aksi API tidak dikenali: ' + action);
+    }
+
+    var result = hasArg ? actionHandlers[action](arg) : actionHandlers[action]();
+    responsePayload = { ok: true, result: result };
+  } catch (err) {
+    responsePayload = {
+      ok: false,
+      error: (err && err.message) ? err.message : String(err || 'Terjadi kesalahan pada server.')
+    };
+  }
+
+  return ContentService
+    .createTextOutput(JSON.stringify(responsePayload))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Mengambil data awal publik: pengaturan instansi (logo/judul) & daftar form aktif.
+ */
+function getPublicBootstrap(requestedFormId) {
+  var ss = getActiveSpreadsheetSafe_();
+  ensureBaseInitializedIfEmpty_(ss);
+
+  var settings = readSystemSettings_(ss);
+  var allForms = readAllForms_(ss);
+  var activeForms = [];
+  var selectedForm = null;
+  var reqId = requestedFormId ? String(requestedFormId).trim() : '';
+
+  for (var i = 0; i < allForms.length; i++) {
+    var form = allForms[i];
+    if (form.status === 'Aktif') {
+      activeForms.push(form);
+    }
+    if (reqId && form.formId === reqId) {
+      selectedForm = form;
+    }
+  }
+
+  return {
+    success: true,
+    settings: settings,
+    activeForms: activeForms,
+    selectedForm: selectedForm,
+    requestedFormId: reqId,
+    webAppUrl: getWebAppBaseUrl_(),
+    isPinConfigured: isAdminPinConfigured_()
+  };
+}
+
+/**
+ * Mengirimkan jawaban peserta ke Google Sheets dengan LockService dan ID sekuensial.
+ */
+function submitFormResponse(payload) {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('Data pengiriman tidak valid.');
+  }
+
+  var formId = String(payload.formId || '').trim();
+  var answers = payload.answers || {};
+  if (!formId) {
+    throw new Error('ID formulir wajib disertakan.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+
+  try {
+    var ss = getActiveSpreadsheetSafe_();
+    var schema = getAppSchema_();
+    var form = findFormById_(ss, formId);
+
+    if (!form) {
+      throw new Error('Formulir tidak ditemukan.');
+    }
+    if (form.status !== 'Aktif') {
+      throw new Error('Formulir ini sedang ditutup atau tidak aktif.');
+    }
+
+    var sheetName = sanitizeSheetName_(form.namaSheetRespon);
+    var headers = buildResponseSheetHeaders_(form.kolom);
+    ensureSheetWithHeaders_(ss, sheetName, headers);
+
+    var responSheet = ss.getSheetByName(sheetName);
+    if (!responSheet) {
+      throw new Error('Lembar penyimpanan respon tidak dapat dibuka.');
+    }
+
+    // Validasi setiap kolom & hitung panjang baris
+    var maxColIdx = schema.COL_RESPON.WAKTU_ISI;
+    for (var i = 0; i < form.kolom.length; i++) {
+      var col = form.kolom[i];
+      if (col.colIndex > maxColIdx) {
+        maxColIdx = col.colIndex;
+      }
+      var rawVal = answers.hasOwnProperty(col.id) ? answers[col.id] : '';
+      validateFieldValue_(col, rawVal);
+    }
+
+    var now = new Date();
+    var nowStr = formatJakartaTime_(now);
+    var dateKey = Utilities.formatDate(now, schema.TIMEZONE, 'yyyyMMdd');
+    var submisiId = generateNextSequentialId_(responSheet, schema.COL_RESPON.SUBMISI_ID, 'SUB-' + dateKey + '-');
+
+    var rowValues = [];
+    for (var c = 0; c <= maxColIdx; c++) {
+      rowValues.push('');
+    }
+    rowValues[schema.COL_RESPON.SUBMISI_ID] = submisiId;
+    rowValues[schema.COL_RESPON.WAKTU_ISI] = nowStr;
+
+    for (var j = 0; j < form.kolom.length; j++) {
+      var field = form.kolom[j];
+      var inputVal = answers.hasOwnProperty(field.id) ? answers[field.id] : '';
+      rowValues[field.colIndex] = sanitizeCellForSheet_(inputVal, field.tipe);
+    }
+
+    responSheet.appendRow(rowValues);
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      submisiId: submisiId,
+      waktuIsi: nowStr,
+      judulForm: form.judul
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ============================================================================
+ * OTENTIKASI & KEAMANAN PIN ADMIN (ScriptProperties + CacheService)
+ * ============================================================================ */
+
+function checkAdminAuthStatus(token) {
+  return {
+    success: true,
+    isPinConfigured: isAdminPinConfigured_(),
+    isAuthenticated: isValidAdminToken_(token)
+  };
+}
+
+function setupInitialAdminPin(pin) {
+  var cleanPin = String(pin || '').trim();
+  if (cleanPin.length < 4 || cleanPin.length > 32) {
+    throw new Error('PIN Admin minimal 4 karakter dan maksimal 32 karakter.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (isAdminPinConfigured_()) {
+      throw new Error('PIN Admin sudah pernah diatur. Silakan masuk menggunakan PIN yang berlaku.');
+    }
+    saveHashedAdminPin_(cleanPin);
+    var token = createAdminSessionToken_();
+    return {
+      success: true,
+      token: token,
+      message: 'PIN Admin berhasil dibuat.'
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function loginAdmin(pin) {
+  var cleanPin = String(pin || '').trim();
+  if (!isAdminPinConfigured_()) {
+    throw new Error('PIN Admin belum diatur. Silakan buat PIN Admin terlebih dahulu.');
+  }
+  if (!verifyHashedAdminPin_(cleanPin)) {
+    throw new Error('PIN Admin tidak cocok. Silakan periksa kembali.');
+  }
+  var token = createAdminSessionToken_();
+  return {
+    success: true,
+    token: token
+  };
+}
+
+function logoutAdmin(token) {
+  if (token) {
+    CacheService.getScriptCache().remove('ADMIN_TOKEN_' + String(token));
+  }
+  return { success: true };
+}
+
+function changeAdminPin(payload) {
+  requireAdminToken_(payload && payload.token);
+
+  var oldPin = String((payload && payload.oldPin) || '').trim();
+  var newPin = String((payload && payload.newPin) || '').trim();
+
+  if (!verifyHashedAdminPin_(oldPin)) {
+    throw new Error('PIN lama salah.');
+  }
+  if (newPin.length < 4 || newPin.length > 32) {
+    throw new Error('PIN baru minimal 4 karakter dan maksimal 32 karakter.');
+  }
+
+  saveHashedAdminPin_(newPin);
+  return {
+    success: true,
+    message: 'PIN Admin berhasil diperbarui.'
+  };
+}
+
+/* ============================================================================
+ * PANEL ADMIN API (WAJIB TOKEN VALID)
+ * ============================================================================ */
+
+/**
+ * Mengambil daftar formulir (dengan search, filter status, dan pagination di backend)
+ * serta metrik ringkas dashboard.
+ */
+function getAdminDashboardData(payload) {
+  requireAdminToken_(payload && payload.token);
+
+  var ss = getActiveSpreadsheetSafe_();
+  ensureBaseInitializedIfEmpty_(ss);
+
+  var allForms = readAllForms_(ss);
+  var settings = readSystemSettings_(ss);
+
+  var search = String((payload && payload.search) || '').trim().toLowerCase();
+  var statusFilter = String((payload && payload.statusFilter) || 'ALL').trim();
+  var limit = Math.max(1, Math.min(50, Number((payload && payload.limit) || 12)));
+  var offset = Math.max(0, Number((payload && payload.offset) || 0));
+
+  var activeCount = 0;
+  var totalSubmissions = 0;
+  var filteredForms = [];
+
+  for (var i = 0; i < allForms.length; i++) {
+    var form = allForms[i];
+    if (form.status === 'Aktif') {
+      activeCount++;
+    }
+    var count = countFormSubmissions_(ss, form.namaSheetRespon);
+    form.totalRespon = count;
+    totalSubmissions += count;
+
+    var matchStatus = (statusFilter === 'ALL' || form.status === statusFilter);
+    var matchSearch = !search ||
+      form.judul.toLowerCase().indexOf(search) !== -1 ||
+      form.kategori.toLowerCase().indexOf(search) !== -1 ||
+      form.formId.toLowerCase().indexOf(search) !== -1;
+
+    if (matchStatus && matchSearch) {
+      filteredForms.push(form);
+    }
+  }
+
+  // Urutkan terbaru di atas
+  filteredForms.reverse();
+
+  var pagedForms = filteredForms.slice(offset, offset + limit);
+
+  return {
+    success: true,
+    metrics: {
+      totalForms: allForms.length,
+      activeForms: activeCount,
+      totalSubmissions: totalSubmissions
+    },
+    forms: pagedForms,
+    allFormsSummary: allForms.map(function (f) {
+      return {
+        formId: f.formId,
+        judul: f.judul,
+        kategori: f.kategori,
+        status: f.status,
+        totalRespon: f.totalRespon
+      };
+    }),
+    filteredTotal: filteredForms.length,
+    limit: limit,
+    offset: offset,
+    settings: settings,
+    webAppUrl: getWebAppBaseUrl_()
+  };
+}
+
+/**
+ * Menyimpan formulir baru atau memperbarui konfigurasi kolom formulir yang ada.
+ * Penambahan kolom baru selalu ditambahkan di sebelah kanan sheet respon (Safe Migration).
+ */
+function saveFormConfig(payload) {
+  requireAdminToken_(payload && payload.token);
+
+  if (!payload || !payload.judul || !String(payload.judul).trim()) {
+    throw new Error('Judul formulir wajib diisi.');
+  }
+  if (!payload.kolom || !payload.kolom.length) {
+    throw new Error('Minimal harus ada 1 kolom pertanyaan.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+
+  try {
+    var ss = getActiveSpreadsheetSafe_();
+    ensureBaseInitializedIfEmpty_(ss);
+
+    var schema = getAppSchema_();
+    var masterSheet = ss.getSheetByName(schema.SHEETS.MASTER_FORM);
+    var now = new Date();
+    var nowStr = formatJakartaTime_(now);
+
+    var editFormId = String(payload.formId || '').trim();
+    var judul = sanitizePlainText_(payload.judul, 180);
+    var kategori = sanitizePlainText_(payload.kategori || 'Lainnya', 80);
+    var deskripsi = sanitizePlainText_(payload.deskripsi || '', 600);
+    var status = (payload.status === 'Nonaktif') ? 'Nonaktif' : 'Aktif';
+
+    var existingRowNumber = -1;
+    var existingForm = null;
+
+    if (editFormId && masterSheet.getLastRow() >= 2) {
+      var rows = masterSheet.getRange(2, 1, masterSheet.getLastRow() - 1, schema.HEADERS.MASTER_FORM.length).getDisplayValues();
+      for (var r = 0; r < rows.length; r++) {
+        if (rows[r][schema.COL_FORM.FORM_ID] === editFormId) {
+          existingRowNumber = r + 2;
+          existingForm = parseFormRow_(rows[r], schema);
+          break;
+        }
+      }
+      if (!existingForm) {
+        throw new Error('Formulir yang ingin diubah tidak ditemukan.');
+      }
+    }
+
+    var formId = existingForm
+      ? existingForm.formId
+      : generateNextSequentialId_(
+          masterSheet,
+          schema.COL_FORM.FORM_ID,
+          'FRM-' + Utilities.formatDate(now, schema.TIMEZONE, 'yyyyMM') + '-'
+        );
+
+    var namaSheetRespon = existingForm
+      ? sanitizeSheetName_(existingForm.namaSheetRespon)
+      : 'Respon' + formId.replace(/[^A-Za-z0-9]/g, '');
+
+    // Petakan colIndex permanen agar data lama pada sheet respon tidak pernah bergeser
+    var existingColMap = {};
+    var maxUsedColIndex = schema.COL_RESPON.WAKTU_ISI;
+    if (existingForm && existingForm.kolom) {
+      for (var ec = 0; ec < existingForm.kolom.length; ec++) {
+        var oldField = existingForm.kolom[ec];
+        existingColMap[oldField.id] = oldField.colIndex;
+        if (oldField.colIndex > maxUsedColIndex) {
+          maxUsedColIndex = oldField.colIndex;
+        }
+      }
+    }
+
+    var normalizedFields = [];
+    for (var k = 0; k < payload.kolom.length; k++) {
+      var rawCol = payload.kolom[k];
+      var fLabel = sanitizePlainText_(rawCol.label || ('Kolom ' + (k + 1)), 120);
+      if (!fLabel) {
+        throw new Error('Label kolom tidak boleh kosong.');
+      }
+      var fId = rawCol.id ? String(rawCol.id).replace(/[^A-Za-z0-9]/g, '') : '';
+      if (!fId) {
+        fId = 'fld' + (new Date().getTime().toString(36)) + k;
+      }
+
+      var assignedColIndex;
+      if (existingColMap.hasOwnProperty(fId)) {
+        assignedColIndex = existingColMap[fId];
+      } else {
+        maxUsedColIndex++;
+        assignedColIndex = maxUsedColIndex;
+      }
+
+      var cleanOptions = [];
+      if (rawCol.opsi && rawCol.opsi.length) {
+        for (var o = 0; o < rawCol.opsi.length; o++) {
+          var optText = sanitizePlainText_(rawCol.opsi[o], 120);
+          if (optText) cleanOptions.push(optText);
+        }
+      }
+
+      normalizedFields.push({
+        id: fId,
+        colIndex: assignedColIndex,
+        label: fLabel,
+        tipe: normalizeFieldType_(rawCol.tipe),
+        wajib: Boolean(rawCol.wajib),
+        opsi: cleanOptions,
+        placeholder: sanitizePlainText_(rawCol.placeholder || '', 140)
+      });
+    }
+
+    // Pastikan sheet respon dibuat / ditambahkan header baru di posisi kanan yang sesuai
+    ensureResponseSheetColumnsByIndex_(ss, namaSheetRespon, normalizedFields, existingForm ? existingForm.kolom : []);
+
+    var rowData = [
+      sanitizeCellForSheet_(formId, 'text'),
+      sanitizeCellForSheet_(judul, 'text'),
+      sanitizeCellForSheet_(kategori, 'text'),
+      sanitizeCellForSheet_(deskripsi, 'text'),
+      status,
+      namaSheetRespon,
+      JSON.stringify(normalizedFields),
+      existingForm ? existingForm.dibuatPada : nowStr,
+      nowStr
+    ];
+
+    if (existingRowNumber > 0) {
+      masterSheet.getRange(existingRowNumber, 1, 1, rowData.length).setValues([rowData]);
+    } else {
+      masterSheet.appendRow(rowData);
+    }
+
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      form: parseFormRow_(rowData, schema)
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Mengubah status formulir (Aktif / Nonaktif).
+ */
+function toggleFormStatus(payload) {
+  requireAdminToken_(payload && payload.token);
+  var formId = String((payload && payload.formId) || '').trim();
+  if (!formId) {
+    throw new Error('Form ID diperlukan.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    var ss = getActiveSpreadsheetSafe_();
+    var schema = getAppSchema_();
+    var masterSheet = ss.getSheetByName(schema.SHEETS.MASTER_FORM);
+    if (!masterSheet || masterSheet.getLastRow() < 2) {
+      throw new Error('Data formulir tidak ditemukan.');
+    }
+
+    var rows = masterSheet.getRange(2, 1, masterSheet.getLastRow() - 1, schema.HEADERS.MASTER_FORM.length).getDisplayValues();
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i][schema.COL_FORM.FORM_ID] === formId) {
+        var newStatus = (rows[i][schema.COL_FORM.STATUS] === 'Aktif') ? 'Nonaktif' : 'Aktif';
+        var nowStr = formatJakartaTime_(new Date());
+        masterSheet.getRange(i + 2, schema.COL_FORM.STATUS + 1).setValue(newStatus);
+        masterSheet.getRange(i + 2, schema.COL_FORM.DIPERBARUI_PADA + 1).setValue(nowStr);
+        SpreadsheetApp.flush();
+        return {
+          success: true,
+          formId: formId,
+          status: newStatus
+        };
+      }
+    }
+
+    throw new Error('Formulir tidak ditemukan.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Mengambil rekap respon formulir dengan Search, Date Filter, dan Pagination murni di backend.
+ */
+function getFormResponses(payload) {
+  requireAdminToken_(payload && payload.token);
+
+  var formId = String((payload && payload.formId) || '').trim();
+  if (!formId) {
+    throw new Error('Pilih formulir terlebih dahulu.');
+  }
+
+  var ss = getActiveSpreadsheetSafe_();
+  var form = findFormById_(ss, formId);
+  if (!form) {
+    throw new Error('Formulir tidak ditemukan.');
+  }
+
+  var search = String((payload && payload.search) || '').trim().toLowerCase();
+  var dateFrom = String((payload && payload.dateFrom) || '').trim();
+  var dateTo = String((payload && payload.dateTo) || '').trim();
+  var limit = Math.max(1, Math.min(100, Number((payload && payload.limit) || 15)));
+  var offset = Math.max(0, Number((payload && payload.offset) || 0));
+
+  var filtered = queryResponseRows_(ss, form, search, dateFrom, dateTo);
+  var paged = filtered.rows.slice(offset, offset + limit);
+
+  return {
+    success: true,
+    form: form,
+    rows: paged,
+    totalCount: filtered.totalCount,
+    filteredCount: filtered.rows.length,
+    limit: limit,
+    offset: offset
+  };
+}
+
+/**
+ * Mengambil seluruh baris terfilter (untuk Export CSV atau Cetak Daftar Hadir PDF).
+ */
+function exportFormResponsesAll(payload) {
+  requireAdminToken_(payload && payload.token);
+
+  var formId = String((payload && payload.formId) || '').trim();
+  if (!formId) {
+    throw new Error('Pilih formulir terlebih dahulu.');
+  }
+
+  var ss = getActiveSpreadsheetSafe_();
+  var form = findFormById_(ss, formId);
+  if (!form) {
+    throw new Error('Formulir tidak ditemukan.');
+  }
+
+  var search = String((payload && payload.search) || '').trim().toLowerCase();
+  var dateFrom = String((payload && payload.dateFrom) || '').trim();
+  var dateTo = String((payload && payload.dateTo) || '').trim();
+
+  var filtered = queryResponseRows_(ss, form, search, dateFrom, dateTo);
+  var cappedRows = filtered.rows.slice(0, 1500);
+
+  return {
+    success: true,
+    form: form,
+    rows: cappedRows,
+    totalCount: filtered.totalCount,
+    filteredCount: filtered.rows.length
+  };
+}
+
+/**
+ * Menghapus satu baris respon berdasarkan SubmisiId.
+ */
+function deleteFormResponse(payload) {
+  requireAdminToken_(payload && payload.token);
+
+  var formId = String((payload && payload.formId) || '').trim();
+  var submisiId = String((payload && payload.submisiId) || '').trim();
+  if (!formId || !submisiId) {
+    throw new Error('Form ID dan ID Submisi wajib diisi.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    var ss = getActiveSpreadsheetSafe_();
+    var schema = getAppSchema_();
+    var form = findFormById_(ss, formId);
+    if (!form) {
+      throw new Error('Formulir tidak ditemukan.');
+    }
+
+    var sheet = ss.getSheetByName(sanitizeSheetName_(form.namaSheetRespon));
+    if (!sheet || sheet.getLastRow() < 2) {
+      throw new Error('Data respon tidak ditemukan.');
+    }
+
+    var idColumnValues = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues();
+    for (var i = 0; i < idColumnValues.length; i++) {
+      if (idColumnValues[i][schema.COL_RESPON.SUBMISI_ID] === submisiId) {
+        sheet.deleteRow(i + 2);
+        SpreadsheetApp.flush();
+        return { success: true, submisiId: submisiId };
+      }
+    }
+
+    throw new Error('Baris submisi tidak ditemukan.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Menyimpan pengaturan identitas (Nama Instansi, Subjudul, dan Logo BAN PDM).
+ */
+function saveSystemSettings(payload) {
+  requireAdminToken_(payload && payload.token);
+
+  var namaInstansi = sanitizePlainText_(payload.namaInstansi || 'BAN PDM', 100);
+  var subjudulInstansi = sanitizePlainText_(payload.subjudulInstansi || '', 160);
+  var logoData = String(payload.logoData || '').trim();
+
+  if (logoData) {
+    var isValidDataUri = logoData.indexOf('data:image/') === 0;
+    var isValidHttps = logoData.indexOf('https://') === 0;
+    if (!isValidDataUri && !isValidHttps) {
+      throw new Error('Format logo harus berupa gambar unggahan atau URL https:// yang valid.');
+    }
+    if (logoData.length > 48000) {
+      throw new Error('Ukuran gambar logo terlalu besar. Gunakan gambar beresolusi lebih kecil.');
+    }
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    var ss = getActiveSpreadsheetSafe_();
+    var schema = getAppSchema_();
+    ensureSheetWithHeaders_(ss, schema.SHEETS.PENGATURAN, schema.HEADERS.PENGATURAN);
+    var sheet = ss.getSheetByName(schema.SHEETS.PENGATURAN);
+    var nowStr = formatJakartaTime_(new Date());
+
+    upsertSettingRow_(sheet, schema, 'NamaInstansi', namaInstansi, nowStr);
+    upsertSettingRow_(sheet, schema, 'SubjudulInstansi', subjudulInstansi, nowStr);
+    upsertSettingRow_(sheet, schema, 'LogoData', logoData, nowStr);
+
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      settings: {
+        namaInstansi: namaInstansi,
+        subjudulInstansi: subjudulInstansi,
+        logoData: logoData
+      }
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ============================================================================
+ * INTERNAL HELPERS (SAFE DATA ACCESS, LOCK, SANITIZE, INDEX MAPPING)
+ * ============================================================================ */
+
+function getActiveSpreadsheetSafe_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('Spreadsheet aktif tidak ditemukan. Pastikan script terikat pada Google Sheets.');
+  }
+  return ss;
+}
+
+function getWebAppBaseUrl_() {
+  try {
+    return ScriptApp.getService().getUrl() || '';
+  } catch (err) {
+    return '';
+  }
+}
+
+function ensureBaseInitializedIfEmpty_(ss) {
+  var schema = getAppSchema_();
+  var master = ss.getSheetByName(schema.SHEETS.MASTER_FORM);
+  var settings = ss.getSheetByName(schema.SHEETS.PENGATURAN);
+  if (!master || !settings) {
+    setupDatabase();
+  }
+}
+
+function readSystemSettings_(ss) {
+  var schema = getAppSchema_();
+  var sheet = ss.getSheetByName(schema.SHEETS.PENGATURAN);
+  var result = {
+    namaInstansi: 'BAN PDM',
+    subjudulInstansi: 'Portal Formulir & Daftar Hadir Digital',
+    logoData: ''
+  };
+
+  if (!sheet || sheet.getLastRow() < 2) {
+    return result;
+  }
+
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, schema.HEADERS.PENGATURAN.length).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) {
+    var key = rows[i][schema.COL_SETTING.KUNCI];
+    var val = rows[i][schema.COL_SETTING.NILAI];
+    if (key === 'NamaInstansi' && val) result.namaInstansi = val;
+    if (key === 'SubjudulInstansi') result.subjudulInstansi = val;
+    if (key === 'LogoData') result.logoData = val;
+  }
+
+  return result;
+}
+
+function upsertSettingRow_(sheet, schema, key, value, nowStr) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    var rows = sheet.getRange(2, 1, lastRow - 1, schema.HEADERS.PENGATURAN.length).getDisplayValues();
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i][schema.COL_SETTING.KUNCI] === key) {
+        sheet.getRange(i + 2, 1, 1, 3).setValues([[key, value, nowStr]]);
+        return;
+      }
+    }
+  }
+  sheet.appendRow([key, value, nowStr]);
+}
+
+function readAllForms_(ss) {
+  var schema = getAppSchema_();
+  var sheet = ss.getSheetByName(schema.SHEETS.MASTER_FORM);
+  if (!sheet || sheet.getLastRow() < 2) {
+    return [];
+  }
+
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, schema.HEADERS.MASTER_FORM.length).getDisplayValues();
+  var list = [];
+  for (var i = 0; i < rows.length; i++) {
+    if (!rows[i][schema.COL_FORM.FORM_ID]) continue;
+    list.push(parseFormRow_(rows[i], schema));
+  }
+  return list;
+}
+
+function findFormById_(ss, formId) {
+  var all = readAllForms_(ss);
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].formId === formId) {
+      return all[i];
+    }
+  }
+  return null;
+}
+
+function parseFormRow_(row, schema) {
+  return {
+    formId: row[schema.COL_FORM.FORM_ID],
+    judul: row[schema.COL_FORM.JUDUL],
+    kategori: row[schema.COL_FORM.KATEGORI] || 'Lainnya',
+    deskripsi: row[schema.COL_FORM.DESKRIPSI] || '',
+    status: row[schema.COL_FORM.STATUS] || 'Aktif',
+    namaSheetRespon: row[schema.COL_FORM.NAMA_SHEET],
+    kolom: safeParseJson_(row[schema.COL_FORM.KONFIG_KOLOM], []),
+    dibuatPada: row[schema.COL_FORM.DIBUAT_PADA] || '',
+    diperbaruiPada: row[schema.COL_FORM.DIPERBARUI_PADA] || ''
+  };
+}
+
+function countFormSubmissions_(ss, rawSheetName) {
+  var sheet = ss.getSheetByName(sanitizeSheetName_(rawSheetName));
+  if (!sheet) return 0;
+  return Math.max(0, sheet.getLastRow() - 1);
+}
+
+function queryResponseRows_(ss, form, searchLower, dateFrom, dateTo) {
+  var schema = getAppSchema_();
+  var sheet = ss.getSheetByName(sanitizeSheetName_(form.namaSheetRespon));
+  if (!sheet || sheet.getLastRow() < 2) {
+    return { rows: [], totalCount: 0 };
+  }
+
+  var totalCols = Math.max(2, sheet.getLastColumn());
+  var rawRows = sheet.getRange(2, 1, sheet.getLastRow() - 1, totalCols).getDisplayValues();
+  var totalCount = rawRows.length;
+  var matched = [];
+
+  for (var i = rawRows.length - 1; i >= 0; i--) {
+    var r = rawRows[i];
+    var submisiId = r[schema.COL_RESPON.SUBMISI_ID] || '';
+    var waktuIsi = r[schema.COL_RESPON.WAKTU_ISI] || '';
+    if (!submisiId && !waktuIsi) continue;
+
+    // Filter tanggal (yyyy-MM-dd)
+    var rowDate = waktuIsi.slice(0, 10);
+    if (dateFrom && rowDate < dateFrom) continue;
+    if (dateTo && rowDate > dateTo) continue;
+
+    var valuesMap = {};
+    var textChunks = [submisiId, waktuIsi];
+    for (var k = 0; k < form.kolom.length; k++) {
+      var col = form.kolom[k];
+      var cellVal = (col.colIndex < r.length) ? r[col.colIndex] : '';
+      valuesMap[col.id] = cellVal;
+      if (col.tipe !== 'signature' && cellVal && cellVal.indexOf('data:image/') !== 0) {
+        textChunks.push(cellVal);
+      }
+    }
+
+    if (searchLower) {
+      var haystack = textChunks.join(' ').toLowerCase();
+      if (haystack.indexOf(searchLower) === -1) {
+        continue;
+      }
+    }
+
+    matched.push({
+      submisiId: submisiId,
+      waktuIsi: waktuIsi,
+      values: valuesMap
+    });
+  }
+
+  return {
+    rows: matched,
+    totalCount: totalCount
+  };
+}
+
+/**
+ * Menjaga agar posisi colIndex setiap kolom di sheet respon selalu sinkron
+ * dan kolom baru selalu ditambahkan di sisi kanan tanpa menggeser data lama.
+ */
+function ensureResponseSheetColumnsByIndex_(ss, rawSheetName, fields, previousFields) {
+  var sheetName = sanitizeSheetName_(rawSheetName);
+  var sheet = ss.getSheetByName(sheetName);
+  var maxColIdx = 1;
+  for (var i = 0; i < fields.length; i++) {
+    if (fields[i].colIndex > maxColIdx) maxColIdx = fields[i].colIndex;
+  }
+
+  var headerRow = [];
+  for (var c = 0; c <= maxColIdx; c++) {
+    headerRow.push('');
+  }
+  headerRow[0] = 'SubmisiId';
+  headerRow[1] = 'WaktuIsi';
+
+  // Pertahankan label kolom terdahulu yang mungkin tidak lagi aktif di UI agar header sheet tetap terbaca
+  if (previousFields && previousFields.length) {
+    for (var p = 0; p < previousFields.length; p++) {
+      var prev = previousFields[p];
+      if (prev.colIndex <= maxColIdx && !headerRow[prev.colIndex]) {
+        headerRow[prev.colIndex] = prev.label;
+      }
+    }
+  }
+
+  for (var f = 0; f < fields.length; f++) {
+    headerRow[fields[f].colIndex] = fields[f].label;
+  }
+
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.getRange(1, 1, 1, headerRow.length).setValues([headerRow]);
+    formatHeaderRow_(sheet, headerRow.length);
+    sheet.setFrozenRows(1);
+    return;
+  }
+
+  // Perbarui baris header sesuai posisi colIndex tanpa menyentuh baris data (>=2)
+  sheet.getRange(1, 1, 1, headerRow.length).setValues([headerRow]);
+  formatHeaderRow_(sheet, headerRow.length);
+}
+
+function buildResponseSheetHeaders_(fields) {
+  var maxColIdx = 1;
+  for (var i = 0; i < fields.length; i++) {
+    if (fields[i].colIndex > maxColIdx) maxColIdx = fields[i].colIndex;
+  }
+  var headers = [];
+  for (var c = 0; c <= maxColIdx; c++) {
+    headers.push('Kolom' + (c + 1));
+  }
+  headers[0] = 'SubmisiId';
+  headers[1] = 'WaktuIsi';
+  for (var f = 0; f < fields.length; f++) {
+    headers[fields[f].colIndex] = fields[f].label;
+  }
+  return headers;
+}
+
+/**
+ * Generator ID Sekuensial (MAX + 1) untuk mencegah duplikasi jika baris sebelumnya dihapus.
+ */
+function generateNextSequentialId_(sheet, idColIndex, prefix) {
+  var lastRow = sheet.getLastRow();
+  var maxSeq = 0;
+
+  if (lastRow >= 2) {
+    var vals = sheet.getRange(2, idColIndex + 1, lastRow - 1, 1).getDisplayValues();
+    for (var i = 0; i < vals.length; i++) {
+      var idVal = String(vals[i][0] || '').trim();
+      if (idVal.indexOf(prefix) === 0) {
+        var numPart = parseInt(idVal.slice(prefix.length), 10);
+        if (!isNaN(numPart) && numPart > maxSeq) {
+          maxSeq = numPart;
+        }
+      }
+    }
+  }
+
+  var nextNum = maxSeq + 1;
+  var padded = ('000' + nextNum).slice(-3);
+  if (nextNum > 999) {
+    padded = String(nextNum);
+  }
+  return prefix + padded;
+}
+
+function validateFieldValue_(col, rawVal) {
+  var isArray = Array.isArray(rawVal);
+  var strVal = isArray ? rawVal.join(', ').trim() : String(rawVal == null ? '' : rawVal).trim();
+
+  if (col.wajib && !strVal) {
+    throw new Error('Kolom "' + col.label + '" wajib diisi.');
+  }
+  if (!strVal) return;
+
+  if (col.tipe === 'email') {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(strVal)) {
+      throw new Error('Format email pada "' + col.label + '" tidak valid.');
+    }
+  } else if (col.tipe === 'number') {
+    if (isNaN(Number(strVal))) {
+      throw new Error('Kolom "' + col.label + '" harus berupa angka.');
+    }
+  } else if (col.tipe === 'signature') {
+    if (strVal.indexOf('data:image/') !== 0) {
+      throw new Error('Format tanda tangan pada "' + col.label + '" tidak valid.');
+    }
+    if (strVal.length > 48000) {
+      throw new Error('Ukuran tanda tangan terlalu besar, silakan ulangi goresan.');
+    }
+  } else if (strVal.length > 5000) {
+    throw new Error('Isian pada "' + col.label + '" terlalu panjang (maks. 5000 karakter).');
+  }
+}
+
+function sanitizeCellForSheet_(rawVal, tipe) {
+  if (Array.isArray(rawVal)) {
+    rawVal = rawVal.join(', ');
+  }
+  var s = String(rawVal == null ? '' : rawVal).trim();
+  if (!s) return '';
+
+  if (tipe === 'signature') {
+    return s;
+  }
+  if (tipe === 'number') {
+    return Number(s);
+  }
+  // Cegah formula injection Google Sheets (=, +, -, @) sekaligus menjaga nomor +62 tampil utuh
+  var firstChar = s.charAt(0);
+  if (firstChar === '=' || firstChar === '+' || firstChar === '-' || firstChar === '@') {
+    return "'" + s;
+  }
+  return s;
+}
+
+function sanitizePlainText_(val, maxLen) {
+  var s = String(val == null ? '' : val).replace(/[\r\n\t]+/g, ' ').trim();
+  if (maxLen && s.length > maxLen) {
+    return s.slice(0, maxLen);
+  }
+  return s;
+}
+
+function sanitizeSheetName_(rawName) {
+  // Hapus karakter '_' dan karakter terlarang Google Sheets
+  var clean = String(rawName || 'ResponForm').replace(/[_\[\]\*\?\/\\:]/g, '').trim();
+  if (!clean) clean = 'ResponForm';
+  return clean.slice(0, 90);
+}
+
+function normalizeFieldType_(tipe) {
+  var allowed = ['text', 'textarea', 'number', 'date', 'email', 'tel', 'select', 'radio', 'checkbox', 'signature'];
+  var t = String(tipe || 'text').toLowerCase().trim();
+  return (allowed.indexOf(t) !== -1) ? t : 'text';
+}
+
+function formatJakartaTime_(dateObj) {
+  return Utilities.formatDate(dateObj, getAppSchema_().TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+}
+
+function safeParseJson_(str, fallback) {
+  try {
+    if (!str) return fallback;
+    return JSON.parse(str);
+  } catch (e) {
+    return fallback;
+  }
+}
+
+/* ============================================================================
+ * HASHING PIN & SESSION TOKEN HELPERS
+ * ============================================================================ */
+
+function isAdminPinConfigured_() {
+  var props = PropertiesService.getScriptProperties();
+  return Boolean(props.getProperty('ADMIN_PIN_HASH') && props.getProperty('ADMIN_PIN_SALT'));
+}
+
+function saveHashedAdminPin_(plainPin) {
+  var props = PropertiesService.getScriptProperties();
+  var salt = Utilities.getUuid();
+  var hash = computeSha256Hex_(salt + ':' + plainPin);
+  props.setProperty('ADMIN_PIN_SALT', salt);
+  props.setProperty('ADMIN_PIN_HASH', hash);
+}
+
+function verifyHashedAdminPin_(plainPin) {
+  var props = PropertiesService.getScriptProperties();
+  var salt = props.getProperty('ADMIN_PIN_SALT');
+  var expectedHash = props.getProperty('ADMIN_PIN_HASH');
+  if (!salt || !expectedHash) return false;
+  var actualHash = computeSha256Hex_(salt + ':' + plainPin);
+  return actualHash === expectedHash;
+}
+
+function computeSha256Hex_(inputStr) {
+  var rawBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, inputStr, Utilities.Charset.UTF_8);
+  var hex = '';
+  for (var i = 0; i < rawBytes.length; i++) {
+    var byteVal = rawBytes[i];
+    if (byteVal < 0) byteVal += 256;
+    var part = byteVal.toString(16);
+    if (part.length === 1) part = '0' + part;
+    hex += part;
+  }
+  return hex;
+}
+
+function createAdminSessionToken_() {
+  var token = Utilities.getUuid();
+  CacheService.getScriptCache().put('ADMIN_TOKEN_' + token, '1', 7200);
+  return token;
+}
+
+function isValidAdminToken_(token) {
+  if (!token) return false;
+  return CacheService.getScriptCache().get('ADMIN_TOKEN_' + String(token)) === '1';
+}
+
+function requireAdminToken_(token) {
+  if (!isValidAdminToken_(token)) {
+    throw new Error('Sesi Admin telah berakhir. Silakan login kembali dengan PIN Admin.');
+  }
+}
