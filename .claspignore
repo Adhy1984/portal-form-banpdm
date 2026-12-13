@@ -1,9 +1,12 @@
-# Abaikan file dokumentasi, konfigurasi lokal, Vercel/GitHub, dan skrip pembantu agar tidak ikut di-push ke Google Apps Script
+# Abaikan file dokumentasi, gambar statis Vercel, konfigurasi lokal, Vercel/GitHub, dan skrip pembantu agar tidak ikut di-push ke Google Apps Script
 *.md
 *.cmd
 *.ps1
 *.bat
 *.log
+*.jpg
+*.jpeg
+*.png
 .git/**
 .github/**
 .vercel/**

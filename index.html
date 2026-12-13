@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Portal Formulir Dinamis BAN PDM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <style>
     :root {
@@ -47,30 +50,16 @@
     body {
       position: relative;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background-color: #0D2B4E;
-      background-image:
-        radial-gradient(circle at 10% 10%, rgba(13, 148, 136, 0.44) 0%, transparent 45%),
-        radial-gradient(circle at 90% 12%, rgba(217, 119, 6, 0.38) 0%, transparent 42%),
-        radial-gradient(circle at 86% 88%, rgba(154, 52, 18, 0.42) 0%, transparent 46%),
-        radial-gradient(circle at 12% 85%, rgba(30, 64, 175, 0.48) 0%, transparent 48%),
-        linear-gradient(145deg, #0D2B4E 0%, #0F4C5C 48%, #431D24 100%);
+      background-color: #FFFFFF;
+      background-image: url('bg-ntt.jpg');
+      background-size: cover;
+      background-position: center center;
+      background-repeat: no-repeat;
       background-attachment: fixed;
       color: var(--text-main);
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
       min-height: 100vh;
-    }
-
-    /* Tekstur Motif Geometris Tenun Ikat Khas NTT */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      pointer-events: none;
-      opacity: 0.22;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke-width='1.5'%3E%3Cpath d='M36 4 L68 36 L36 68 L4 36 Z' stroke='%23FBBF24'/%3E%3Cpath d='M36 14 L58 36 L36 58 L14 36 Z' stroke='%23FB923C'/%3E%3Cpath d='M36 24 L48 36 L36 48 L24 36 Z' stroke='%235EEAD4'/%3E%3Ccircle cx='36' cy='36' r='3' fill='%23FEF3C7' stroke='none'/%3E%3Cpath d='M0 0 L14 14 M72 0 L58 14 M0 72 L14 58 M72 72 L58 58' stroke='%235EEAD4'/%3E%3Cpath d='M0 36 H10 M62 36 H72 M36 0 V10 M36 62 V72' stroke='%23FBBF24'/%3E%3C/g%3E%3C/svg%3E");
-      background-size: 72px 72px;
     }
 
     button, input, select, textarea {
@@ -367,22 +356,44 @@
     }
 
     .page-header .page-title {
-      color: #FFFFFF;
-      text-shadow: 0 2px 10px rgba(15, 23, 42, 0.35);
+      font-family: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-weight: 800;
+      color: #0F294A;
+      text-shadow: 0 2px 12px rgba(255, 255, 255, 0.9);
     }
 
     .page-header .page-desc {
-      color: #E2E8F0;
+      color: #334155;
+      text-shadow: 0 1px 8px rgba(255, 255, 255, 0.9);
+    }
+
+    #publicFormTitle,
+    .form-grid .card h2 {
+      font-family: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.24;
+      color: #0F294A;
+      background: linear-gradient(125deg, #0F294A 0%, #1E3A8A 55%, #0F766E 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    #publicFormTitle {
+      font-size: clamp(22px, 3.3vw, 28px);
+      margin-top: 3px;
     }
 
     #loadingView {
-      color: #F8FAFC;
+      color: var(--text-muted);
     }
 
     #btnBackToFormList {
       background: rgba(255, 255, 255, 0.92);
       color: var(--primary);
-      border-color: rgba(255, 255, 255, 0.65);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
     }
 
     #btnBackToFormList:hover:not(:disabled) {
@@ -1079,9 +1090,9 @@
             <div class="form-identity-header">
               <div class="form-identity-logo" id="publicFormLogo"></div>
               <div>
-                <div style="font-size:12px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:0.04em;" id="publicFormInstansi">BAN PDM</div>
-                <h1 class="page-title" id="publicFormTitle" style="font-size:20px; margin-top:2px;">Judul Formulir</h1>
-                <div style="margin-top:4px;"><span class="badge badge-navy" id="publicFormCategory">Kategori</span></div>
+                <div style="font-size:12px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:0.06em;" id="publicFormInstansi">BAN PDM</div>
+                <h1 class="page-title" id="publicFormTitle">Judul Formulir</h1>
+                <div style="margin-top:6px;"><span class="badge badge-navy" id="publicFormCategory">Kategori</span></div>
               </div>
             </div>
 
@@ -1703,6 +1714,9 @@
        * ====================================================================== */
 
       function bootstrap() {
+        if (hasGasBackend()) {
+          document.body.style.backgroundImage = "url('https://portal-form-banpdm.vercel.app/bg-ntt.jpg')";
+        }
         applySettingsToUi();
 
         if (!hasBackendAvailable()) {
