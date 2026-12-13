@@ -150,7 +150,8 @@ function getPublicBootstrap(requestedFormId) {
     selectedForm: selectedForm,
     requestedFormId: reqId,
     webAppUrl: getWebAppBaseUrl_(),
-    isPinConfigured: isAdminPinConfigured_()
+    isPinConfigured: isAdminPinConfigured_(),
+    isUsernameConfigured: isAdminUsernameConfigured_()
   };
 }
 
@@ -218,7 +219,13 @@ function submitFormResponse(payload) {
     for (var j = 0; j < form.kolom.length; j++) {
       var field = form.kolom[j];
       var inputVal = answers.hasOwnProperty(field.id) ? answers[field.id] : '';
-      rowValues[field.colIndex] = sanitizeCellForSheet_(inputVal, field.tipe);
+      if (field.tipe === 'pdf') {
+        rowValues[field.colIndex] = inputVal
+          ? savePdfToDrive_(inputVal, form.formId, submisiId, field.label)
+          : '';
+      } else {
+        rowValues[field.colIndex] = sanitizeCellForSheet_(inputVal, field.tipe);
+      }
     }
 
     responSheet.appendRow(rowValues);
@@ -240,15 +247,29 @@ function submitFormResponse(payload) {
  * ============================================================================ */
 
 function checkAdminAuthStatus(token) {
+  var authed = isValidAdminToken_(token);
   return {
     success: true,
     isPinConfigured: isAdminPinConfigured_(),
-    isAuthenticated: isValidAdminToken_(token)
+    isUsernameConfigured: isAdminUsernameConfigured_(),
+    isAuthenticated: authed,
+    username: authed ? getAdminUsername_() : ''
   };
 }
 
-function setupInitialAdminPin(pin) {
-  var cleanPin = String(pin || '').trim();
+function setupInitialAdminPin(payload) {
+  var cleanUser = '';
+  var cleanPin = '';
+  if (payload && typeof payload === 'object') {
+    cleanUser = sanitizePlainText_(payload.username || '', 40);
+    cleanPin = String(payload.pin || '').trim();
+  } else {
+    cleanPin = String(payload || '').trim();
+  }
+
+  if (cleanUser.length < 3 || cleanUser.length > 40 || /\s/.test(cleanUser)) {
+    throw new Error('Username Admin minimal 3 karakter, maksimal 40 karakter, dan tanpa spasi.');
+  }
   if (cleanPin.length < 4 || cleanPin.length > 32) {
     throw new Error('PIN Admin minimal 4 karakter dan maksimal 32 karakter.');
   }
@@ -256,33 +277,57 @@ function setupInitialAdminPin(pin) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    if (isAdminPinConfigured_()) {
-      throw new Error('PIN Admin sudah pernah diatur. Silakan masuk menggunakan PIN yang berlaku.');
+    var hasPin = isAdminPinConfigured_();
+    var hasUser = isAdminUsernameConfigured_();
+
+    if (hasPin && hasUser) {
+      throw new Error('Akun Admin sudah pernah diatur. Silakan masuk menggunakan Username dan PIN yang berlaku.');
     }
-    saveHashedAdminPin_(cleanPin);
+
+    if (hasPin && !hasUser) {
+      // Migrasi mulus bagi akun lama yang baru memiliki PIN: wajib cocok dengan PIN lama
+      if (!verifyHashedAdminPin_(cleanPin)) {
+        throw new Error('PIN Admin saat ini tidak cocok. Masukkan PIN Anda yang berlaku untuk memasang Username.');
+      }
+      saveAdminUsername_(cleanUser);
+    } else {
+      saveAdminUsername_(cleanUser);
+      saveHashedAdminPin_(cleanPin);
+    }
+
     var token = createAdminSessionToken_();
     return {
       success: true,
       token: token,
-      message: 'PIN Admin berhasil dibuat.'
+      username: getAdminUsername_(),
+      message: 'Akun Admin berhasil disiapkan.'
     };
   } finally {
     lock.releaseLock();
   }
 }
 
-function loginAdmin(pin) {
-  var cleanPin = String(pin || '').trim();
-  if (!isAdminPinConfigured_()) {
-    throw new Error('PIN Admin belum diatur. Silakan buat PIN Admin terlebih dahulu.');
+function loginAdmin(payload) {
+  var cleanUser = '';
+  var cleanPin = '';
+  if (payload && typeof payload === 'object') {
+    cleanUser = String(payload.username || '').trim();
+    cleanPin = String(payload.pin || '').trim();
+  } else {
+    cleanPin = String(payload || '').trim();
   }
-  if (!verifyHashedAdminPin_(cleanPin)) {
-    throw new Error('PIN Admin tidak cocok. Silakan periksa kembali.');
+
+  if (!isAdminPinConfigured_() || !isAdminUsernameConfigured_()) {
+    throw new Error('Akun Admin belum lengkap. Silakan lengkapi Username & PIN terlebih dahulu.');
+  }
+  if (!verifyAdminUsername_(cleanUser) || !verifyHashedAdminPin_(cleanPin)) {
+    throw new Error('Username atau PIN Admin tidak cocok. Silakan periksa kembali.');
   }
   var token = createAdminSessionToken_();
   return {
     success: true,
-    token: token
+    token: token,
+    username: getAdminUsername_()
   };
 }
 
@@ -298,18 +343,31 @@ function changeAdminPin(payload) {
 
   var oldPin = String((payload && payload.oldPin) || '').trim();
   var newPin = String((payload && payload.newPin) || '').trim();
+  var newUsername = sanitizePlainText_((payload && payload.newUsername) || '', 40);
 
   if (!verifyHashedAdminPin_(oldPin)) {
-    throw new Error('PIN lama salah.');
+    throw new Error('PIN saat ini salah.');
   }
-  if (newPin.length < 4 || newPin.length > 32) {
-    throw new Error('PIN baru minimal 4 karakter dan maksimal 32 karakter.');
+  if (!newPin && !newUsername) {
+    throw new Error('Isi Username baru atau PIN baru yang ingin diubah.');
+  }
+  if (newUsername) {
+    if (newUsername.length < 3 || /\s/.test(newUsername)) {
+      throw new Error('Username baru minimal 3 karakter dan tanpa spasi.');
+    }
+    saveAdminUsername_(newUsername);
+  }
+  if (newPin) {
+    if (newPin.length < 4 || newPin.length > 32) {
+      throw new Error('PIN baru minimal 4 karakter dan maksimal 32 karakter.');
+    }
+    saveHashedAdminPin_(newPin);
   }
 
-  saveHashedAdminPin_(newPin);
   return {
     success: true,
-    message: 'PIN Admin berhasil diperbarui.'
+    username: getAdminUsername_(),
+    message: 'Kredensial Admin berhasil diperbarui.'
   };
 }
 
@@ -385,7 +443,8 @@ function getAdminDashboardData(payload) {
     limit: limit,
     offset: offset,
     settings: settings,
-    webAppUrl: getWebAppBaseUrl_()
+    webAppUrl: getWebAppBaseUrl_(),
+    adminUsername: getAdminUsername_()
   };
 }
 
@@ -1000,6 +1059,25 @@ function generateNextSequentialId_(sheet, idColIndex, prefix) {
 }
 
 function validateFieldValue_(col, rawVal) {
+  if (col.tipe === 'pdf') {
+    var hasPdf = Boolean(rawVal && typeof rawVal === 'object' && rawVal.dataUrl);
+    if (col.wajib && !hasPdf) {
+      throw new Error('File PDF pada kolom "' + col.label + '" wajib diunggah.');
+    }
+    if (!hasPdf) return;
+
+    var pdfDataUrl = String(rawVal.dataUrl || '');
+    if (pdfDataUrl.indexOf('data:application/pdf;base64,') !== 0) {
+      throw new Error('File pada "' + col.label + '" harus berformat PDF (.pdf).');
+    }
+    // Perkiraan ukuran biner dari base64 (~3/4 panjang karakter)
+    var b64Len = pdfDataUrl.length - 'data:application/pdf;base64,'.length;
+    if (b64Len > 7500000) {
+      throw new Error('Ukuran file PDF pada "' + col.label + '" melebihi batas maksimal 5 MB.');
+    }
+    return;
+  }
+
   var isArray = Array.isArray(rawVal);
   var strVal = isArray ? rawVal.join(', ').trim() : String(rawVal == null ? '' : rawVal).trim();
 
@@ -1025,6 +1103,40 @@ function validateFieldValue_(col, rawVal) {
     }
   } else if (strVal.length > 5000) {
     throw new Error('Isian pada "' + col.label + '" terlalu panjang (maks. 5000 karakter).');
+  }
+}
+
+function getOrCreatePdfFolder_(folderName) {
+  var folders = DriveApp.getFoldersByName(folderName);
+  if (folders.hasNext()) {
+    return folders.next();
+  }
+  return DriveApp.createFolder(folderName);
+}
+
+function savePdfToDrive_(pdfObj, formId, submisiId, fieldLabel) {
+  var dataUrl = String((pdfObj && pdfObj.dataUrl) || '');
+  var prefix = 'data:application/pdf;base64,';
+  if (dataUrl.indexOf(prefix) !== 0) {
+    throw new Error('Format file PDF tidak valid.');
+  }
+  var base64Part = dataUrl.slice(prefix.length);
+  var rawName = sanitizePlainText_((pdfObj && pdfObj.fileName) || 'dokumen.pdf', 80).replace(/[^A-Za-z0-9._-]/g, '_');
+  if (rawName.toLowerCase().slice(-4) !== '.pdf') {
+    rawName += '.pdf';
+  }
+  var finalName = submisiId + '-' + formId + '-' + rawName;
+
+  try {
+    var bytes = Utilities.base64Decode(base64Part);
+    var blob = Utilities.newBlob(bytes, 'application/pdf', finalName);
+    var folder = getOrCreatePdfFolder_('Upload Formulir BAN PDM');
+    var file = folder.createFile(blob);
+    file.setDescription('Upload form ' + formId + ' (' + fieldLabel + ') - ' + submisiId);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return file.getUrl();
+  } catch (err) {
+    throw new Error('Gagal menyimpan PDF ke Google Drive. Pastikan izin Drive sudah aktif (jalankan otorisasiDrive di Apps Script Editor). Detail: ' + (err.message || err));
   }
 }
 
@@ -1065,7 +1177,7 @@ function sanitizeSheetName_(rawName) {
 }
 
 function normalizeFieldType_(tipe) {
-  var allowed = ['text', 'textarea', 'number', 'date', 'email', 'tel', 'select', 'radio', 'checkbox', 'signature'];
+  var allowed = ['text', 'textarea', 'number', 'date', 'email', 'tel', 'select', 'radio', 'checkbox', 'signature', 'pdf'];
   var t = String(tipe || 'text').toLowerCase().trim();
   return (allowed.indexOf(t) !== -1) ? t : 'text';
 }
@@ -1090,6 +1202,25 @@ function safeParseJson_(str, fallback) {
 function isAdminPinConfigured_() {
   var props = PropertiesService.getScriptProperties();
   return Boolean(props.getProperty('ADMIN_PIN_HASH') && props.getProperty('ADMIN_PIN_SALT'));
+}
+
+function isAdminUsernameConfigured_() {
+  var props = PropertiesService.getScriptProperties();
+  return Boolean(props.getProperty('ADMIN_USERNAME'));
+}
+
+function getAdminUsername_() {
+  return String(PropertiesService.getScriptProperties().getProperty('ADMIN_USERNAME') || '').trim();
+}
+
+function saveAdminUsername_(username) {
+  PropertiesService.getScriptProperties().setProperty('ADMIN_USERNAME', String(username || '').trim());
+}
+
+function verifyAdminUsername_(inputUser) {
+  var stored = getAdminUsername_().toLowerCase();
+  var provided = String(inputUser || '').trim().toLowerCase();
+  return Boolean(stored && provided && stored === provided);
 }
 
 function saveHashedAdminPin_(plainPin) {

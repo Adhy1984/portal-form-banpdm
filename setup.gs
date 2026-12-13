@@ -86,15 +86,30 @@ function setupDatabase() {
 }
 
 /**
- * Helper darurat jika Admin lupa PIN: jalankan fungsi ini di Apps Script Editor
- * untuk mereset PIN Admin sehingga dapat dibuat ulang melalui halaman Panel Admin.
+ * Helper darurat jika Admin lupa Username atau PIN: jalankan fungsi ini di Apps Script Editor
+ * untuk mereset akun Admin sehingga dapat dibuat ulang melalui modal Login Admin.
  */
 function resetPinAdmin() {
   var props = PropertiesService.getScriptProperties();
+  props.deleteProperty('ADMIN_USERNAME');
   props.deleteProperty('ADMIN_PIN_HASH');
   props.deleteProperty('ADMIN_PIN_SALT');
-  Logger.log('PIN Admin berhasil direset. Silakan buka Web App -> Panel Admin untuk membuat PIN baru.');
-  return { success: true, message: 'PIN Admin direset.' };
+  Logger.log('Username & PIN Admin berhasil direset. Buka Web App (?admin=1 / klik logo 5x) untuk membuat akun Admin baru.');
+  return { success: true, message: 'Username & PIN Admin direset.' };
+}
+
+function resetAkunAdmin() {
+  return resetPinAdmin();
+}
+
+/**
+ * Jalankan fungsi ini 1 kali di Apps Script Editor setelah deploy fitur Upload PDF
+ * agar Google Apps Script memiliki izin menyimpan file PDF ke Google Drive.
+ */
+function otorisasiDrive() {
+  var folder = getOrCreatePdfFolder_('Upload Formulir BAN PDM');
+  Logger.log('Izin Google Drive aktif. Folder PDF: ' + folder.getName() + ' (' + folder.getId() + ')');
+  return { success: true, folderName: folder.getName(), folderId: folder.getId() };
 }
 
 /**
