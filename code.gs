@@ -393,18 +393,32 @@ function getAdminDashboardData(payload) {
   var limit = Math.max(1, Math.min(50, Number((payload && payload.limit) || 12)));
   var offset = Math.max(0, Number((payload && payload.offset) || 0));
 
+  var schema = getAppSchema_();
   var activeCount = 0;
   var totalSubmissions = 0;
   var filteredForms = [];
+  var categoryMap = {};
+  var dailySeries = buildLast7DaysSeries_(schema.TIMEZONE);
+  var dailyCountMap = {};
+  for (var d = 0; d < dailySeries.length; d++) {
+    dailyCountMap[dailySeries[d].date] = 0;
+  }
 
   for (var i = 0; i < allForms.length; i++) {
     var form = allForms[i];
     if (form.status === 'Aktif') {
       activeCount++;
     }
-    var count = countFormSubmissions_(ss, form.namaSheetRespon);
+    var stats = collectFormAnalytics_(ss, form.namaSheetRespon, schema, dailyCountMap);
+    var count = stats.totalRespon;
     form.totalRespon = count;
     totalSubmissions += count;
+
+    var catName = form.kategori || 'Lainnya';
+    if (!categoryMap.hasOwnProperty(catName)) {
+      categoryMap[catName] = 0;
+    }
+    categoryMap[catName] += count;
 
     var matchStatus = (statusFilter === 'ALL' || form.status === statusFilter);
     var matchSearch = !search ||
@@ -417,6 +431,18 @@ function getAdminDashboardData(payload) {
     }
   }
 
+  for (var ds = 0; ds < dailySeries.length; ds++) {
+    dailySeries[ds].count = dailyCountMap[dailySeries[ds].date] || 0;
+  }
+
+  var categoryBreakdown = [];
+  for (var catKey in categoryMap) {
+    if (categoryMap.hasOwnProperty(catKey)) {
+      categoryBreakdown.push({ label: catKey, count: categoryMap[catKey] });
+    }
+  }
+  categoryBreakdown.sort(function (a, b) { return b.count - a.count; });
+
   // Urutkan terbaru di atas
   filteredForms.reverse();
 
@@ -428,6 +454,10 @@ function getAdminDashboardData(payload) {
       totalForms: allForms.length,
       activeForms: activeCount,
       totalSubmissions: totalSubmissions
+    },
+    analytics: {
+      dailyTrend: dailySeries,
+      categoryBreakdown: categoryBreakdown
     },
     forms: pagedForms,
     allFormsSummary: allForms.map(function (f) {
@@ -446,6 +476,40 @@ function getAdminDashboardData(payload) {
     webAppUrl: getWebAppBaseUrl_(),
     adminUsername: getAdminUsername_()
   };
+}
+
+function buildLast7DaysSeries_(tz) {
+  var months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  var result = [];
+  var nowMs = new Date().getTime();
+  for (var offset = 6; offset >= 0; offset--) {
+    var dt = new Date(nowMs - offset * 86400000);
+    var iso = Utilities.formatDate(dt, tz, 'yyyy-MM-dd');
+    var dayNum = Utilities.formatDate(dt, tz, 'dd');
+    var monthIdx = parseInt(Utilities.formatDate(dt, tz, 'MM'), 10) - 1;
+    result.push({
+      date: iso,
+      label: dayNum + ' ' + (months[monthIdx] || ''),
+      count: 0
+    });
+  }
+  return result;
+}
+
+function collectFormAnalytics_(ss, rawSheetName, schema, dailyCountMap) {
+  var sheet = ss.getSheetByName(sanitizeSheetName_(rawSheetName));
+  if (!sheet || sheet.getLastRow() < 2) {
+    return { totalRespon: 0 };
+  }
+  var lastRow = sheet.getLastRow();
+  var dates = sheet.getRange(2, schema.COL_RESPON.WAKTU_ISI + 1, lastRow - 1, 1).getDisplayValues();
+  for (var i = 0; i < dates.length; i++) {
+    var dStr = String(dates[i][0] || '').trim().slice(0, 10);
+    if (dStr && dailyCountMap.hasOwnProperty(dStr)) {
+      dailyCountMap[dStr]++;
+    }
+  }
+  return { totalRespon: lastRow - 1 };
 }
 
 /**
