@@ -4,9 +4,13 @@
 *.ps1
 *.bat
 *.log
+*.sql
+*.mjs
+.env*
 *.jpg
 *.jpeg
 *.png
+api/**
 .git/**
 .github/**
 .vercel/**

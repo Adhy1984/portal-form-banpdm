@@ -12,7 +12,7 @@ if (-not $Message) {
 $DeploymentId = "AKfycbxrc7fyGHsmmA97CYyUz879QHhMRBBpL1VWAp4a5akpwjQNNi2Vdg2FTfDAsLIFA7M1"
 
 Write-Host "=== [1/4] Verifikasi sintaks file lokal ===" -ForegroundColor Cyan
-node -e "const fs = require('fs'); const vm = require('vm'); new vm.Script(fs.readFileSync('setup.gs','utf8')); new vm.Script(fs.readFileSync('code.gs','utf8')); const html = fs.readFileSync('index.html','utf8'); const m = html.match(/<script>([\s\S]*?)<\/script>/); if(!m) throw new Error('Script tag tidak ditemukan'); new vm.Script(m[1]); console.log('SYNTAX_OK');"
+node -e "const fs = require('fs'); const vm = require('vm'); new vm.Script(fs.readFileSync('api/rpc.js','utf8'), {filename:'api/rpc.js'}); new vm.Script(fs.readFileSync('setup.gs','utf8')); new vm.Script(fs.readFileSync('code.gs','utf8')); const html = fs.readFileSync('index.html','utf8'); const m = html.match(/<script>([\s\S]*?)<\/script>/); if(!m) throw new Error('Script tag tidak ditemukan'); new vm.Script(m[1]); console.log('SYNTAX_OK');"
 if ($LASTEXITCODE -ne 0) {
   Write-Error "Verifikasi sintaks gagal. Deploy dibatalkan."
   exit 1

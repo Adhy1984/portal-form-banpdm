@@ -3221,10 +3221,10 @@
       }
 
       function getGasApiUrl() {
-        if (typeof window.BANPDM_CONFIG !== 'undefined' && window.BANPDM_CONFIG && window.BANPDM_CONFIG.gasApiUrl) {
-          return String(window.BANPDM_CONFIG.gasApiUrl).trim();
+        if (typeof window.BANPDM_CONFIG !== 'undefined' && window.BANPDM_CONFIG && window.BANPDM_CONFIG.apiUrl) {
+          return String(window.BANPDM_CONFIG.apiUrl).trim();
         }
-        return DEFAULT_GAS_API_URL;
+        return '/api/rpc';
       }
 
       function hasRemoteApi() {
@@ -3254,7 +3254,7 @@
         }
 
         if (!hasRemoteApi()) {
-          if (onFailure) onFailure(new Error('Backend Google Apps Script belum aktif di mode pratinjau lokal.'));
+          if (onFailure) onFailure(new Error('Backend API belum aktif di mode pratinjau lokal.'));
           return;
         }
 
@@ -3266,12 +3266,12 @@
         fetch(getGasApiUrl(), {
           method: 'POST',
           redirect: 'follow',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         })
           .then(function (resp) {
             if (!resp.ok) {
-              throw new Error('Gagal terhubung ke server Google Apps Script (HTTP ' + resp.status + ').');
+              throw new Error('Gagal terhubung ke server database (HTTP ' + resp.status + ').');
             }
             return resp.json();
           })
@@ -3282,7 +3282,7 @@
             if (onSuccess) onSuccess(data.result);
           })
           .catch(function (err) {
-            var msg = (err && err.message) ? err.message : String(err || 'Koneksi ke Google Apps Script gagal.');
+            var msg = (err && err.message) ? err.message : String(err || 'Koneksi ke server database gagal.');
             if (onFailure) onFailure(new Error(msg));
           });
       }
@@ -3876,28 +3876,82 @@
         var btn = document.getElementById('btnSubmitPublicForm');
         setButtonBusy(btn, true, 'Mengirim...');
 
-        callGas(
-          'submitFormResponse',
-          { formId: form.formId, answers: answers },
-          function (res) {
-            setButtonBusy(btn, false);
-            state.lastSubmittedFormId = form.formId;
-            // Invalidate admin caches so admin sees latest count & row immediately
-            appCache.adminDashboard = null;
-            appCache.responsesByKey = {};
+        function finalizeSubmit() {
+          callGas(
+            'submitFormResponse',
+            { formId: form.formId, answers: answers },
+            function (res) {
+              setButtonBusy(btn, false);
+              state.lastSubmittedFormId = form.formId;
+              appCache.adminDashboard = null;
+              appCache.responsesByKey = {};
 
-            document.getElementById('publicFormPane').classList.add('hidden');
-            document.getElementById('publicSuccessPane').classList.remove('hidden');
-            document.getElementById('successSubtitle').textContent = 'Terima kasih, jawaban Anda untuk "' + res.judulForm + '" telah tersimpan di Google Sheets.';
-            document.getElementById('successSubmisiId').textContent = res.submisiId;
-            document.getElementById('successWaktuIsi').textContent = res.waktuIsi;
-            showToast('Formulir berhasil dikirim!', 'success');
-          },
-          function (err) {
-            setButtonBusy(btn, false);
-            showToast(err.message, 'error');
+              document.getElementById('publicFormPane').classList.add('hidden');
+              document.getElementById('publicSuccessPane').classList.remove('hidden');
+              document.getElementById('successSubtitle').textContent = 'Terima kasih, jawaban Anda untuk "' + res.judulForm + '" telah tersimpan di database.';
+              document.getElementById('successSubmisiId').textContent = res.submisiId;
+              document.getElementById('successWaktuIsi').textContent = res.waktuIsi;
+              showToast('Formulir berhasil dikirim!', 'success');
+            },
+            function (err) {
+              setButtonBusy(btn, false);
+              showToast(err.message, 'error');
+            }
+          );
+        }
+
+        // Jika di Vercel/Supabase dan ada file PDF, unggah biner PDF langsung ke Supabase Storage via Signed URL
+        if (!hasGasBackend()) {
+          var pdfQueue = [];
+          for (var pf = 0; pf < fields.length; pf++) {
+            var pCol = fields[pf];
+            if (pCol.tipe === 'pdf' && answers[pCol.id] && answers[pCol.id].rawFile) {
+              pdfQueue.push({ colId: pCol.id, fileObj: answers[pCol.id] });
+            }
           }
-        );
+          if (pdfQueue.length > 0) {
+            var uploadIdx = 0;
+            function uploadNextPdf() {
+              if (uploadIdx >= pdfQueue.length) {
+                finalizeSubmit();
+                return;
+              }
+              var curItem = pdfQueue[uploadIdx];
+              var fObj = curItem.fileObj;
+              callGas(
+                'createPdfUploadUrl',
+                { formId: form.formId, fileName: fObj.fileName, fileSize: fObj.rawFile.size },
+                function (signRes) {
+                  fetch(signRes.signedUploadUrl, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/pdf' },
+                    body: fObj.rawFile
+                  })
+                    .then(function (upResp) {
+                      if (!upResp.ok) {
+                        throw new Error('Gagal mengunggah file PDF ke Supabase Storage (HTTP ' + upResp.status + ').');
+                      }
+                      answers[curItem.colId] = { url: signRes.publicFileUrl, fileName: signRes.fileName };
+                      uploadIdx++;
+                      uploadNextPdf();
+                    })
+                    .catch(function (upErr) {
+                      setButtonBusy(btn, false);
+                      showToast((upErr && upErr.message) ? upErr.message : 'Upload PDF gagal.', 'error');
+                    });
+                },
+                function (signErr) {
+                  setButtonBusy(btn, false);
+                  showToast(signErr.message, 'error');
+                }
+              );
+            }
+            uploadNextPdf();
+            return;
+          }
+        }
+
+        finalizeSubmit();
       }
 
       /* ======================================================================
@@ -5769,6 +5823,8 @@
         reader.onload = function (ev) {
           state.pdfFiles[fldId] = {
             fileName: file.name,
+            fileSize: file.size,
+            rawFile: file,
             dataUrl: ev.target.result
           };
           var kb = Math.max(1, Math.round(file.size / 1024));

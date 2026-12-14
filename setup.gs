@@ -176,6 +176,75 @@ function setupGoogleAdmin(clientId, allowedEmailsCsv, adminToken) {
 }
 
 /**
+ * Ekspor seluruh data Google Sheets menjadi JSON untuk dimigrasikan ke Supabase.
+ * Jalankan di Apps Script Editor (IZINKAN_AKSES_EDITOR_DARURAT_ = true) atau pakai adminToken valid.
+ */
+function exportMigrationBundle(adminToken) {
+  if (IZINKAN_AKSES_EDITOR_DARURAT_ !== true) {
+    requireAdminToken_(adminToken, false, 'Admin');
+  }
+  var ss = getActiveSpreadsheetSafe_();
+  var schema = getAppSchema_();
+  var props = PropertiesService.getScriptProperties();
+
+  var settings = readSystemSettings_(ss);
+  var forms = readAllForms_(ss);
+  var users = readAllUsersRaw_(ss);
+  var responses = [];
+
+  for (var i = 0; i < forms.length; i++) {
+    var f = forms[i];
+    var q = queryResponseRows_(ss, f, '', '', '');
+    for (var r = 0; r < q.rows.length; r++) {
+      responses.push({
+        formId: f.formId,
+        submisiId: q.rows[r].submisiId,
+        waktuIsi: q.rows[r].waktuIsi,
+        answers: q.rows[r].values
+      });
+    }
+  }
+
+  var logs = [];
+  var logSheet = ss.getSheetByName(schema.SHEETS.RIWAYAT);
+  if (logSheet && logSheet.getLastRow() >= 2) {
+    var logRows = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, schema.HEADERS.RIWAYAT.length).getDisplayValues();
+    for (var l = 0; l < logRows.length; l++) {
+      var lr = logRows[l];
+      if (!lr[0] && !lr[1]) continue;
+      logs.push({
+        logId: lr[0],
+        waktuIsi: lr[1],
+        aktor: lr[2],
+        peran: lr[3],
+        aksi: lr[4],
+        target: lr[5],
+        detail: lr[6]
+      });
+    }
+  }
+
+  var bundle = {
+    exportedAt: formatJakartaTime_(new Date()),
+    security: {
+      ADMIN_USERNAME: props.getProperty('ADMIN_USERNAME') || '',
+      ADMIN_PIN_SALT: props.getProperty('ADMIN_PIN_SALT') || '',
+      ADMIN_PIN_HASH: props.getProperty('ADMIN_PIN_HASH') || '',
+      ADMIN_GOOGLE_EMAILS: props.getProperty('ADMIN_GOOGLE_EMAILS') || '',
+      ADMIN_SESSION_EPOCH: props.getProperty('ADMIN_SESSION_EPOCH') || '1'
+    },
+    settings: settings,
+    forms: forms,
+    responses: responses,
+    users: users,
+    logs: logs
+  };
+
+  Logger.log('Bundle migrasi siap: ' + forms.length + ' form, ' + responses.length + ' respon, ' + users.length + ' user.');
+  return bundle;
+}
+
+/**
  * Memastikan sheet tersedia tanpa menghapus/mengosongkan sheet lama.
  * Jika sheet sudah ada dan ada kolom baru, kolom baru ditambahkan di paling kanan.
  * Mengembalikan true jika sheet baru dibuat atau belum memiliki baris data.
