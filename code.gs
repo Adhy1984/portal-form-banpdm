@@ -24,7 +24,8 @@ function getAppSchema_() {
         'NamaSheetRespon',
         'KonfigurasiKolom',
         'DibuatPada',
-        'DiperbaruiPada'
+        'DiperbaruiPada',
+        'BatasWaktu'
       ],
       PENGATURAN: ['Kunci', 'Nilai', 'DiperbaruiPada']
     },
@@ -37,7 +38,8 @@ function getAppSchema_() {
       NAMA_SHEET: 5,
       KONFIG_KOLOM: 6,
       DIBUAT_PADA: 7,
-      DIPERBARUI_PADA: 8
+      DIPERBARUI_PADA: 8,
+      BATAS_WAKTU: 9
     },
     COL_SETTING: {
       KUNCI: 0,
@@ -126,6 +128,7 @@ function doPost(e) {
 function getPublicBootstrap(requestedFormId) {
   var ss = getActiveSpreadsheetSafe_();
   ensureBaseInitializedIfEmpty_(ss);
+  autoCloseExpiredForms_(ss);
 
   var settings = readSystemSettings_(ss);
   var allForms = readAllForms_(ss);
@@ -149,6 +152,7 @@ function getPublicBootstrap(requestedFormId) {
     activeForms: activeForms,
     selectedForm: selectedForm,
     requestedFormId: reqId,
+    serverNowMs: new Date().getTime(),
     webAppUrl: getWebAppBaseUrl_(),
     isPinConfigured: isAdminPinConfigured_(),
     isUsernameConfigured: isAdminUsernameConfigured_()
@@ -179,6 +183,12 @@ function submitFormResponse(payload) {
 
     if (!form) {
       throw new Error('Formulir tidak ditemukan.');
+    }
+    if (isFormDeadlinePassed_(form.batasWaktu)) {
+      if (form.status === 'Aktif') {
+        autoCloseExpiredForms_(ss);
+      }
+      throw new Error('Waktu pengisian formulir ini telah habis dan formulir otomatis ditutup.');
     }
     if (form.status !== 'Aktif') {
       throw new Error('Formulir ini sedang ditutup atau tidak aktif.');
@@ -384,6 +394,7 @@ function getAdminDashboardData(payload) {
 
   var ss = getActiveSpreadsheetSafe_();
   ensureBaseInitializedIfEmpty_(ss);
+  autoCloseExpiredForms_(ss);
 
   var allForms = readAllForms_(ss);
   var settings = readSystemSettings_(ss);
@@ -473,6 +484,7 @@ function getAdminDashboardData(payload) {
     limit: limit,
     offset: offset,
     settings: settings,
+    serverNowMs: new Date().getTime(),
     webAppUrl: getWebAppBaseUrl_(),
     adminUsername: getAdminUsername_()
   };
@@ -543,6 +555,17 @@ function saveFormConfig(payload) {
     var kategori = sanitizePlainText_(payload.kategori || 'Lainnya', 80);
     var deskripsi = sanitizePlainText_(payload.deskripsi || '', 600);
     var status = (payload.status === 'Nonaktif') ? 'Nonaktif' : 'Aktif';
+    var batasWaktu = sanitizePlainText_(payload.batasWaktu || '', 40);
+
+    if (batasWaktu) {
+      var parsedDeadline = new Date(batasWaktu).getTime();
+      if (isNaN(parsedDeadline)) {
+        throw new Error('Format tanggal & jam timer batas waktu tidak valid.');
+      }
+      if (status === 'Aktif' && parsedDeadline <= now.getTime()) {
+        throw new Error('Batas waktu timer harus lebih besar dari waktu saat ini jika status formulir Aktif.');
+      }
+    }
 
     var existingRowNumber = -1;
     var existingForm = null;
@@ -637,7 +660,8 @@ function saveFormConfig(payload) {
       namaSheetRespon,
       JSON.stringify(normalizedFields),
       existingForm ? existingForm.dibuatPada : nowStr,
-      nowStr
+      nowStr,
+      batasWaktu
     ];
 
     if (existingRowNumber > 0) {
@@ -889,6 +913,44 @@ function ensureBaseInitializedIfEmpty_(ss) {
   var settings = ss.getSheetByName(schema.SHEETS.PENGATURAN);
   if (!master || !settings) {
     setupDatabase();
+    return;
+  }
+  // Safe Migration otomatis jika ada penambahan kolom baru di MasterForm (mis. BatasWaktu)
+  if (master.getLastColumn() < schema.HEADERS.MASTER_FORM.length) {
+    ensureSheetWithHeaders_(ss, schema.SHEETS.MASTER_FORM, schema.HEADERS.MASTER_FORM);
+    SpreadsheetApp.flush();
+  }
+}
+
+function isFormDeadlinePassed_(batasWaktuStr) {
+  if (!batasWaktuStr) return false;
+  var ms = new Date(String(batasWaktuStr).trim()).getTime();
+  if (isNaN(ms)) return false;
+  return new Date().getTime() >= ms;
+}
+
+function autoCloseExpiredForms_(ss) {
+  var schema = getAppSchema_();
+  var master = ss.getSheetByName(schema.SHEETS.MASTER_FORM);
+  if (!master || master.getLastRow() < 2) return;
+
+  var totalCols = Math.max(master.getLastColumn(), schema.HEADERS.MASTER_FORM.length);
+  var rows = master.getRange(2, 1, master.getLastRow() - 1, totalCols).getDisplayValues();
+  var nowStr = formatJakartaTime_(new Date());
+  var changed = false;
+
+  for (var i = 0; i < rows.length; i++) {
+    var status = rows[i][schema.COL_FORM.STATUS];
+    var batasWaktu = rows[i][schema.COL_FORM.BATAS_WAKTU] || '';
+    if (status === 'Aktif' && isFormDeadlinePassed_(batasWaktu)) {
+      master.getRange(i + 2, schema.COL_FORM.STATUS + 1).setValue('Nonaktif');
+      master.getRange(i + 2, schema.COL_FORM.DIPERBARUI_PADA + 1).setValue(nowStr);
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    SpreadsheetApp.flush();
   }
 }
 
@@ -967,7 +1029,8 @@ function parseFormRow_(row, schema) {
     namaSheetRespon: row[schema.COL_FORM.NAMA_SHEET],
     kolom: safeParseJson_(row[schema.COL_FORM.KONFIG_KOLOM], []),
     dibuatPada: row[schema.COL_FORM.DIBUAT_PADA] || '',
-    diperbaruiPada: row[schema.COL_FORM.DIPERBARUI_PADA] || ''
+    diperbaruiPada: row[schema.COL_FORM.DIPERBARUI_PADA] || '',
+    batasWaktu: (row.length > schema.COL_FORM.BATAS_WAKTU) ? (row[schema.COL_FORM.BATAS_WAKTU] || '') : ''
   };
 }
 

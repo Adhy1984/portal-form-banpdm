@@ -245,8 +245,12 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .ntt-cloud, .ntt-bird, .ntt-bird-wings, .ntt-bg-sasando, .sasando-str, .sasando-note {
+      .ntt-cloud, .ntt-bird, .ntt-bird-wings, .ntt-bg-sasando, .sasando-str, .sasando-note,
+      .card-interactive, #publicFormPane .card, .metric-card, .chart-card, .chart-bar-rect, .chart-donut-svg, .form-timer-banner {
         animation: none !important;
+      }
+      .card-interactive::after, .metric-card::after {
+        display: none !important;
       }
     }
 
@@ -474,20 +478,153 @@
       margin: 0 auto;
     }
 
-    /* Cards */
+    /* Cards + Animasi Efek UI Keren */
+    @keyframes cardRevealUp {
+      from { opacity: 0; transform: translateY(16px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes barGrowUp {
+      from { transform: scaleY(0); opacity: 0.3; }
+      to { transform: scaleY(1); opacity: 1; }
+    }
+
+    @keyframes donutPopIn {
+      from { transform: scale(0.84) rotate(-25deg); opacity: 0; }
+      to { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    @keyframes timerPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(196, 91, 40, 0.25); }
+      50% { box-shadow: 0 0 0 6px rgba(196, 91, 40, 0); }
+    }
+
     .card {
+      position: relative;
+      overflow: hidden;
       background: rgba(255, 253, 248, 0.96);
       backdrop-filter: blur(6px);
       border: 1.5px solid #DFC28E;
       border-radius: var(--radius-lg);
       box-shadow: 0 8px 24px rgba(62, 39, 35, 0.09), inset 0 0 0 3px rgba(255, 255, 255, 0.72);
-      transition: var(--transition);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+    }
+
+    .card-interactive {
+      animation: cardRevealUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .card-interactive::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 65%;
+      height: 100%;
+      background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%);
+      transform: skewX(-18deg);
+      transition: left 0.65s ease;
+      pointer-events: none;
     }
 
     .card-interactive:hover {
       border-color: var(--ntt-terracotta);
-      box-shadow: 0 14px 30px rgba(180, 75, 30, 0.16), inset 0 0 0 3px rgba(255, 255, 255, 0.85);
-      transform: translateY(-2px);
+      box-shadow: 0 16px 34px rgba(180, 75, 30, 0.18), 0 0 0 2px rgba(217, 140, 43, 0.22), inset 0 0 0 3px rgba(255, 255, 255, 0.88);
+      transform: translateY(-5px) scale(1.01);
+    }
+
+    .card-interactive:hover::after {
+      left: 140%;
+    }
+
+    .form-grid .card:nth-child(1) { animation-delay: 0.04s; }
+    .form-grid .card:nth-child(2) { animation-delay: 0.11s; }
+    .form-grid .card:nth-child(3) { animation-delay: 0.18s; }
+    .form-grid .card:nth-child(4) { animation-delay: 0.25s; }
+    .form-grid .card:nth-child(5) { animation-delay: 0.32s; }
+    .form-grid .card:nth-child(6) { animation-delay: 0.39s; }
+
+    #publicFormPane .card {
+      animation: cardRevealUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Timer Hitung Mundur Form */
+    .form-timer-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #FFF7E6 0%, #FDEBD0 100%);
+      border: 1.5px solid #E5B96F;
+      margin-bottom: 18px;
+      animation: timerPulse 2.6s ease-in-out infinite;
+    }
+
+    .form-timer-banner.urgent {
+      background: linear-gradient(135deg, #FEF2F2 0%, #FEE2E2 100%);
+      border-color: #FCA5A5;
+    }
+
+    .timer-digits {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .timer-unit {
+      background: #FFFFFF;
+      border: 1px solid #DFC28E;
+      border-radius: 8px;
+      padding: 4px 8px;
+      min-width: 44px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .form-timer-banner.urgent .timer-unit {
+      border-color: #FCA5A5;
+    }
+
+    .timer-num {
+      font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1.1;
+    }
+
+    .form-timer-banner.urgent .timer-num {
+      color: var(--danger);
+    }
+
+    .timer-lbl {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .timer-pill-mini {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: #FFF7E6;
+      color: #9A3412;
+      border: 1px solid #E5B96F;
+      margin-top: 8px;
+    }
+
+    .timer-pill-mini.urgent {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border-color: #FCA5A5;
     }
 
     .card-body {
@@ -592,11 +729,24 @@
     }
 
     .chart-card {
+      position: relative;
+      overflow: hidden;
       background: rgba(255, 253, 249, 0.96);
       border: 1.5px solid #DFC28E;
       border-radius: var(--radius-lg);
       padding: 18px;
-      box-shadow: var(--shadow-sm);
+      box-shadow: 0 8px 22px rgba(62, 39, 35, 0.07), inset 0 0 0 2px rgba(255, 255, 255, 0.75);
+      animation: cardRevealUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .charts-grid .chart-card:nth-child(1) { animation-delay: 0.14s; }
+    .charts-grid .chart-card:nth-child(2) { animation-delay: 0.22s; }
+
+    .chart-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--ntt-terracotta);
+      box-shadow: 0 14px 30px rgba(180, 75, 30, 0.14);
     }
 
     .chart-header {
@@ -620,12 +770,20 @@
     }
 
     .chart-bar-rect {
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transform-box: fill-box;
+      transform-origin: bottom;
+      animation: barGrowUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: opacity 0.2s ease, filter 0.2s ease;
       cursor: pointer;
     }
 
     .chart-bar-rect:hover {
-      opacity: 0.85;
+      opacity: 0.9;
+      filter: drop-shadow(0 4px 8px rgba(180, 75, 30, 0.32));
+    }
+
+    .chart-donut-svg {
+      animation: donutPopIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .donut-layout {
@@ -872,17 +1030,52 @@
     }
 
     .metric-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 253, 249, 0.97);
+      border: 1.5px solid #DFC28E;
       border-radius: var(--radius-md);
-      padding: 14px 16px;
-      box-shadow: var(--shadow-sm);
-      transition: var(--transition);
+      padding: 16px 18px;
+      box-shadow: 0 6px 18px rgba(62, 39, 35, 0.07), inset 0 0 0 2px rgba(255, 255, 255, 0.75);
+      animation: cardRevealUp 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .metrics-grid .metric-card:nth-child(1) { animation-delay: 0.03s; }
+    .metrics-grid .metric-card:nth-child(2) { animation-delay: 0.09s; }
+    .metrics-grid .metric-card:nth-child(3) { animation-delay: 0.15s; }
+
+    .metric-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #B44B1E 0%, #D98C2B 100%);
+    }
+
+    .metric-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -130%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.5) 50%, transparent 100%);
+      transform: skewX(-18deg);
+      transition: left 0.6s ease;
+      pointer-events: none;
     }
 
     .metric-card:hover {
-      border-color: #93C5FD;
-      box-shadow: var(--shadow-md);
+      transform: translateY(-4px);
+      border-color: var(--ntt-terracotta);
+      box-shadow: 0 14px 28px rgba(180, 75, 30, 0.16);
+    }
+
+    .metric-card:hover::after {
+      left: 145%;
     }
 
     .metric-label {
@@ -1571,6 +1764,25 @@
 
             <p id="publicFormDesc" class="page-desc" style="margin-bottom:20px; white-space:pre-line;"></p>
 
+            <!-- Banner Timer Hitung Mundur Form (Muncul jika Form punya Batas Waktu) -->
+            <div id="publicFormTimerBanner" class="form-timer-banner hidden">
+              <div>
+                <div style="font-size:12.5px; font-weight:700; color:var(--primary); display:flex; align-items:center; gap:6px;">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  <span>Batas Waktu Pengisian</span>
+                </div>
+                <div id="publicFormDeadlineLabel" style="font-size:12px; color:var(--text-muted); margin-top:2px;">-</div>
+              </div>
+              <div class="timer-digits" id="publicFormTimerDigits"></div>
+            </div>
+
+            <!-- Pesan Otomatis Jika Waktu Timer Habis -->
+            <div id="publicExpiredBox" class="hidden" style="text-align:center; padding:28px 16px; border:1px solid #FECACA; background:#FEF2F2; border-radius:12px;">
+              <div style="font-size:17px; font-weight:700; color:#991B1B; margin-bottom:6px;">Waktu Pengisian Telah Berakhir</div>
+              <p style="font-size:13.5px; color:#7F1D1D; margin-bottom:16px;">Formulir ini otomatis ditutup karena batas waktu pengisian telah selesai.</p>
+              <button type="button" class="btn btn-secondary" id="btnBackAfterExpired">Lihat Formulir Lainnya</button>
+            </div>
+
             <form id="dynamicPublicForm" novalidate>
               <div id="dynamicFieldsContainer"></div>
               <div style="margin-top:24px; display:flex; justify-content:flex-end; gap:10px;">
@@ -1884,12 +2096,24 @@
             <textarea class="input-control" id="builderDeskripsi" style="min-height:68px;" placeholder="Tuliskan keterangan singkat untuk peserta..."></textarea>
           </div>
 
-          <div class="field-group">
-            <label class="field-label" for="builderStatus">Status Formulir</label>
-            <select class="input-control" id="builderStatus" style="max-width:200px;">
-              <option value="Aktif">Aktif (Bisa Diisi Publik)</option>
-              <option value="Nonaktif">Nonaktif (Ditutup)</option>
-            </select>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; align-items:start;">
+            <div class="field-group">
+              <label class="field-label" for="builderStatus">Status Formulir</label>
+              <select class="input-control" id="builderStatus">
+                <option value="Aktif">Aktif (Bisa Diisi Publik)</option>
+                <option value="Nonaktif">Nonaktif (Ditutup)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" id="builderEnableTimer" style="width:16px; height:16px; accent-color:var(--primary);">
+                Pasang Timer Batas Waktu Tutup
+              </label>
+              <div id="builderTimerGroup" class="hidden" style="margin-top:6px;">
+                <input type="datetime-local" class="input-control" id="builderBatasWaktu">
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">Form otomatis tertutup &amp; terkunci saat melewati jam ini.</div>
+              </div>
+            </div>
           </div>
 
           <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
@@ -2019,6 +2243,8 @@
         pdfFiles: {},
         brandClickCount: 0,
         brandClickTimer: null,
+        serverOffsetMs: 0,
+        countdownIntervalId: null,
         confirmCallback: null,
         formQuery: { search: '', statusFilter: 'ALL', limit: 12, offset: 0 },
         rekapQuery: { formId: '', search: '', dateFrom: '', dateTo: '', limit: 15, offset: 0 }
@@ -2237,6 +2463,9 @@
             if (res.adminUsername) {
               state.adminUsername = res.adminUsername;
             }
+            if (res.serverNowMs) {
+              state.serverOffsetMs = Number(res.serverNowMs) - Date.now();
+            }
             if (res.webAppUrl) {
               SERVER_WEBAPP_URL = res.webAppUrl;
             }
@@ -2289,6 +2518,118 @@
        * PUBLIC FORM LIST, RENDERING, SIGNATURE PAD & SUBMIT
        * ====================================================================== */
 
+      function getServerNowMs() {
+        return Date.now() + (state.serverOffsetMs || 0);
+      }
+
+      function computeCountdownParts(targetIso) {
+        if (!targetIso) return null;
+        var targetMs = new Date(targetIso).getTime();
+        if (isNaN(targetMs)) return null;
+        var diff = targetMs - getServerNowMs();
+        if (diff <= 0) {
+          return { expired: true, diff: 0, days: 0, hours: 0, mins: 0, secs: 0 };
+        }
+        var totalSec = Math.floor(diff / 1000);
+        var days = Math.floor(totalSec / 86400);
+        var hours = Math.floor((totalSec % 86400) / 3600);
+        var mins = Math.floor((totalSec % 3600) / 60);
+        var secs = totalSec % 60;
+        return { expired: false, diff: diff, days: days, hours: hours, mins: mins, secs: secs };
+      }
+
+      function pad2(n) {
+        return n < 10 ? ('0' + n) : String(n);
+      }
+
+      function formatReadableDeadline(isoStr) {
+        if (!isoStr) return '';
+        var d = new Date(isoStr);
+        if (isNaN(d.getTime())) return isoStr;
+        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        return pad2(d.getDate()) + ' ' + months[d.getMonth()] + ' ' + d.getFullYear() + ', ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+      }
+
+      function toLocalDatetimeInputValue(isoStr) {
+        if (!isoStr) return '';
+        var d = new Date(isoStr);
+        if (isNaN(d.getTime())) return '';
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+      }
+
+      function localDatetimeInputToOffsetIso(localVal) {
+        if (!localVal) return '';
+        var d = new Date(localVal);
+        if (isNaN(d.getTime())) return '';
+        var offMin = -d.getTimezoneOffset();
+        var sign = offMin >= 0 ? '+' : '-';
+        var absMin = Math.abs(offMin);
+        var offStr = sign + pad2(Math.floor(absMin / 60)) + ':' + pad2(absMin % 60);
+        return localVal + ':00' + offStr;
+      }
+
+      function startLiveCountdownTicker() {
+        if (state.countdownIntervalId) {
+          clearInterval(state.countdownIntervalId);
+          state.countdownIntervalId = null;
+        }
+
+        function tick() {
+          // Update mini timer pills di daftar form
+          var pills = document.querySelectorAll('[data-countdown-target]');
+          for (var i = 0; i < pills.length; i++) {
+            var target = pills[i].getAttribute('data-countdown-target');
+            var p = computeCountdownParts(target);
+            if (!p) continue;
+            if (p.expired) {
+              pills[i].className = 'timer-pill-mini urgent';
+              pills[i].textContent = 'Waktu Habis (Ditutup)';
+              var btn = pills[i].closest('.card') ? pills[i].closest('.card').querySelector('[data-open-form]') : null;
+              if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Formulir Ditutup';
+              }
+            } else {
+              pills[i].className = 'timer-pill-mini' + (p.diff <= 300000 ? ' urgent' : '');
+              var txt = (p.days > 0 ? (p.days + 'h ') : '') + pad2(p.hours) + ':' + pad2(p.mins) + ':' + pad2(p.secs);
+              pills[i].textContent = 'Sisa Waktu: ' + txt;
+            }
+          }
+
+          // Update banner timer di halaman pengisian form
+          if (state.view === 'public' && state.selectedPublicForm && state.selectedPublicForm.batasWaktu &&
+              !document.getElementById('publicFormPane').classList.contains('hidden')) {
+            var fp = computeCountdownParts(state.selectedPublicForm.batasWaktu);
+            var banner = document.getElementById('publicFormTimerBanner');
+            var digitsWrap = document.getElementById('publicFormTimerDigits');
+            var formEl = document.getElementById('dynamicPublicForm');
+            var expBox = document.getElementById('publicExpiredBox');
+
+            if (fp && fp.expired) {
+              banner.classList.add('hidden');
+              formEl.classList.add('hidden');
+              expBox.classList.remove('hidden');
+              appCache.publicForms = null;
+              appCache.adminDashboard = null;
+            } else if (fp) {
+              banner.classList.remove('hidden');
+              banner.classList.toggle('urgent', fp.diff <= 300000);
+              var unitsHtml = '';
+              if (fp.days > 0) {
+                unitsHtml += '<div class="timer-unit"><div class="timer-num">' + fp.days + '</div><div class="timer-lbl">Hari</div></div>';
+              }
+              unitsHtml += '<div class="timer-unit"><div class="timer-num">' + pad2(fp.hours) + '</div><div class="timer-lbl">Jam</div></div>' +
+                '<div class="timer-unit"><div class="timer-num">' + pad2(fp.mins) + '</div><div class="timer-lbl">Menit</div></div>' +
+                '<div class="timer-unit"><div class="timer-num">' + pad2(fp.secs) + '</div><div class="timer-lbl">Detik</div></div>';
+              digitsWrap.innerHTML = unitsHtml;
+            }
+          }
+        }
+
+        tick();
+        state.countdownIntervalId = setInterval(tick, 1000);
+      }
+
       function renderPublicList() {
         document.getElementById('publicFormPane').classList.add('hidden');
         document.getElementById('publicSuccessPane').classList.add('hidden');
@@ -2309,6 +2650,9 @@
         for (var i = 0; i < forms.length; i++) {
           var f = forms[i];
           var desc = f.deskripsi ? escHtml(f.deskripsi) : 'Klik tombol di bawah untuk mengisi formulir ini.';
+          var timerBadge = f.batasWaktu
+            ? '<div class="timer-pill-mini" data-countdown-target="' + escHtml(f.batasWaktu) + '">Memuat timer...</div>'
+            : '';
           html += '<div class="card card-interactive">' +
             '<div class="card-body" style="display:flex; flex-direction:column; height:100%; justify-content:space-between; gap:14px;">' +
               '<div>' +
@@ -2318,6 +2662,7 @@
                 '</div>' +
                 '<h2 style="font-size:17px; font-weight:700; color:var(--text-main); margin-bottom:6px;">' + escHtml(f.judul) + '</h2>' +
                 '<p style="font-size:13.5px; color:var(--text-muted); line-height:1.5;">' + desc + '</p>' +
+                timerBadge +
               '</div>' +
               '<button type="button" class="btn btn-primary" data-open-form="' + escHtml(f.formId) + '" style="width:100%;">' +
                 'Isi Formulir' +
@@ -2326,6 +2671,7 @@
           '</div>';
         }
         grid.innerHTML = html;
+        startLiveCountdownTicker();
       }
 
       function openPublicForm(form) {
@@ -2341,6 +2687,27 @@
         document.getElementById('publicFormCategory').textContent = form.kategori;
         document.getElementById('publicFormDesc').textContent = form.deskripsi || '';
         renderLogoInto(document.getElementById('publicFormLogo'), appCache.settings.logoData);
+
+        var timerBanner = document.getElementById('publicFormTimerBanner');
+        var expiredBox = document.getElementById('publicExpiredBox');
+        var formEl = document.getElementById('dynamicPublicForm');
+        var timerCheck = form.batasWaktu ? computeCountdownParts(form.batasWaktu) : null;
+
+        if (timerCheck && timerCheck.expired) {
+          timerBanner.classList.add('hidden');
+          formEl.classList.add('hidden');
+          expiredBox.classList.remove('hidden');
+          return;
+        }
+
+        expiredBox.classList.add('hidden');
+        formEl.classList.remove('hidden');
+        if (form.batasWaktu && timerCheck) {
+          document.getElementById('publicFormDeadlineLabel').textContent = 'Tutup otomatis: ' + formatReadableDeadline(form.batasWaktu);
+          timerBanner.classList.remove('hidden');
+        } else {
+          timerBanner.classList.add('hidden');
+        }
 
         var container = document.getElementById('dynamicFieldsContainer');
         var fields = form.kolom || [];
@@ -2412,6 +2779,7 @@
             initSignaturePad('sig_' + fields[j].id, fields[j].id);
           }
         }
+        startLiveCountdownTicker();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
@@ -2750,6 +3118,9 @@
             offset: state.formQuery.offset
           },
           function (res) {
+            if (res.serverNowMs) {
+              state.serverOffsetMs = Number(res.serverNowMs) - Date.now();
+            }
             if (res.webAppUrl) SERVER_WEBAPP_URL = res.webAppUrl;
             if (res.settings) {
               appCache.settings = res.settings;
@@ -2777,11 +3148,30 @@
         }
       }
 
+      function animateMetricNumber(el, targetVal) {
+        if (!el) return;
+        var endVal = Number(targetVal) || 0;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          el.textContent = endVal;
+          return;
+        }
+        var startTs = null;
+        var duration = 450;
+        function step(ts) {
+          if (!startTs) startTs = ts;
+          var progress = Math.min(1, (ts - startTs) / duration);
+          var eased = 1 - Math.pow(1 - progress, 3);
+          el.textContent = Math.round(eased * endVal);
+          if (progress < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
       function renderAdminDashboard(data) {
         var m = data.metrics || { totalForms: 0, activeForms: 0, totalSubmissions: 0 };
-        document.getElementById('metricTotalForms').textContent = m.totalForms;
-        document.getElementById('metricActiveForms').textContent = m.activeForms;
-        document.getElementById('metricTotalSubmisi').textContent = m.totalSubmissions;
+        animateMetricNumber(document.getElementById('metricTotalForms'), m.totalForms);
+        animateMetricNumber(document.getElementById('metricActiveForms'), m.activeForms);
+        animateMetricNumber(document.getElementById('metricTotalSubmisi'), m.totalSubmissions);
 
         renderDashboardAnalytics(data.analytics || {}, m.totalSubmissions);
 
@@ -2810,8 +3200,11 @@
             var f = forms[i];
             var badgeClass = (f.status === 'Aktif') ? 'badge-success' : 'badge-muted';
             var toggleLabel = (f.status === 'Aktif') ? 'Nonaktifkan' : 'Aktifkan';
+            var timerInfoHtml = f.batasWaktu
+              ? '<div style="font-size:11.5px; color:#9A3412; margin-top:2px;">Timer: ' + escHtml(formatReadableDeadline(f.batasWaktu)) + '</div>'
+              : '';
             rowsHtml += '<tr>' +
-              '<td><div style="font-weight:700; color:var(--text-main);">' + escHtml(f.judul) + '</div><div style="font-size:12px; color:var(--text-light);">' + escHtml(f.formId) + ' &bull; Tab: ' + escHtml(f.namaSheetRespon) + '</div></td>' +
+              '<td><div style="font-weight:700; color:var(--text-main);">' + escHtml(f.judul) + '</div><div style="font-size:12px; color:var(--text-light);">' + escHtml(f.formId) + ' &bull; Tab: ' + escHtml(f.namaSheetRespon) + '</div>' + timerInfoHtml + '</td>' +
               '<td><span class="badge badge-navy">' + escHtml(f.kategori) + '</span></td>' +
               '<td>' + (f.kolom ? f.kolom.length : 0) + ' kolom</td>' +
               '<td><strong>' + (f.totalRespon || 0) + '</strong> data</td>' +
@@ -2885,7 +3278,7 @@
             var cx = bx + barW / 2;
             linePts.push(cx + ',' + by);
 
-            svgHtml += '<rect class="chart-bar-rect" x="' + bx + '" y="' + by + '" width="' + barW + '" height="' + Math.max(2, barH) + '" rx="5" fill="url(#barNttGrad)">' +
+            svgHtml += '<rect class="chart-bar-rect" x="' + bx + '" y="' + by + '" width="' + barW + '" height="' + Math.max(2, barH) + '" rx="5" fill="url(#barNttGrad)" style="animation-delay:' + (b * 0.06) + 's;">' +
               '<title>' + escHtml(item.label + ': ' + item.count + ' pengisian') + '</title>' +
             '</rect>';
             svgHtml += '<text x="' + cx + '" y="' + Math.max(13, by - 6) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#5C4438">' + item.count + '</text>';
@@ -2951,7 +3344,7 @@
         }
 
         donutWrap.innerHTML = '<div class="donut-layout">' +
-          '<svg viewBox="0 0 140 140" width="138" height="138">' +
+          '<svg class="chart-donut-svg" viewBox="0 0 140 140" width="138" height="138">' +
             '<circle cx="70" cy="70" r="' + r + '" fill="none" stroke="#F3E7D3" stroke-width="18"/>' +
             segSvg +
             '<text x="70" y="68" text-anchor="middle" font-size="20" font-weight="800" fill="#3E2723">' + totalSubmisi + '</text>' +
@@ -2975,6 +3368,10 @@
       }
 
       function openFormBuilder(existingForm) {
+        var timerCheck = document.getElementById('builderEnableTimer');
+        var timerGroup = document.getElementById('builderTimerGroup');
+        var timerInput = document.getElementById('builderBatasWaktu');
+
         if (existingForm) {
           document.getElementById('builderModalTitle').textContent = 'Edit Formulir: ' + existingForm.formId;
           document.getElementById('builderFormId').value = existingForm.formId;
@@ -2982,6 +3379,15 @@
           document.getElementById('builderKategori').value = existingForm.kategori || 'Lainnya';
           document.getElementById('builderDeskripsi').value = existingForm.deskripsi || '';
           document.getElementById('builderStatus').value = existingForm.status || 'Aktif';
+          if (existingForm.batasWaktu) {
+            timerCheck.checked = true;
+            timerGroup.classList.remove('hidden');
+            timerInput.value = toLocalDatetimeInputValue(existingForm.batasWaktu);
+          } else {
+            timerCheck.checked = false;
+            timerGroup.classList.add('hidden');
+            timerInput.value = '';
+          }
           state.builderFields = JSON.parse(JSON.stringify(existingForm.kolom || []));
         } else {
           document.getElementById('builderModalTitle').textContent = 'Buat Formulir Baru';
@@ -2990,6 +3396,9 @@
           document.getElementById('builderKategori').value = 'Daftar Hadir';
           document.getElementById('builderDeskripsi').value = '';
           document.getElementById('builderStatus').value = 'Aktif';
+          timerCheck.checked = false;
+          timerGroup.classList.add('hidden');
+          timerInput.value = '';
           state.builderFields = [
             { id: '', label: 'Nama Lengkap', tipe: 'text', wajib: true, opsi: [], placeholder: 'Masukkan nama lengkap' },
             { id: '', label: 'Instansi / Unit Kerja', tipe: 'text', wajib: true, opsi: [], placeholder: 'Nama instansi / sekolah' }
@@ -3110,6 +3519,21 @@
           }
         }
 
+        var useTimer = document.getElementById('builderEnableTimer').checked;
+        var rawTimerVal = String(document.getElementById('builderBatasWaktu').value || '').trim();
+        var batasWaktuIso = '';
+        if (useTimer) {
+          if (!rawTimerVal) {
+            showToast('Pilih tanggal & jam batas waktu timer terlebih dahulu.', 'error');
+            return;
+          }
+          batasWaktuIso = localDatetimeInputToOffsetIso(rawTimerVal);
+          if (!batasWaktuIso) {
+            showToast('Format batas waktu timer tidak valid.', 'error');
+            return;
+          }
+        }
+
         var btn = document.getElementById('btnSaveFormBuilder');
         setButtonBusy(btn, true, 'Menyimpan...');
 
@@ -3120,6 +3544,7 @@
           kategori: String(document.getElementById('builderKategori').value || 'Lainnya'),
           deskripsi: String(document.getElementById('builderDeskripsi').value || ''),
           status: String(document.getElementById('builderStatus').value || 'Aktif'),
+          batasWaktu: batasWaktuIso,
           kolom: state.builderFields
         };
 
@@ -3866,6 +4291,19 @@
 
       document.getElementById('btnBackToFormList').addEventListener('click', function () {
         renderPublicList();
+      });
+
+      document.getElementById('btnBackAfterExpired').addEventListener('click', function () {
+        refreshPublicFormsCache();
+        renderPublicList();
+      });
+
+      document.getElementById('builderEnableTimer').addEventListener('change', function () {
+        var grp = document.getElementById('builderTimerGroup');
+        grp.classList.toggle('hidden', !this.checked);
+        if (!this.checked) {
+          document.getElementById('builderBatasWaktu').value = '';
+        }
       });
 
       document.getElementById('btnFillAgain').addEventListener('click', function () {
