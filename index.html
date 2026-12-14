@@ -2780,7 +2780,7 @@
 
       <!-- TAB 4: PENGATURAN LOGO, TEMA NTT, LOGIN GOOGLE, USER & PIN -->
       <div id="adminTabSettings" class="hidden">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:16px; align-items:start;">
           <!-- Pengaturan Instansi, Tema NTT, Logo & Login Google -->
           <div class="card">
             <div class="card-body">
@@ -4057,7 +4057,8 @@
             gsiInitializedClientId = clientId;
           }
           wrap.innerHTML = '';
-          var targetW = Math.min(390, Math.max(240, wrap.parentElement ? wrap.parentElement.clientWidth : 340));
+          var parentW = (wrap.parentElement && wrap.parentElement.clientWidth) ? wrap.parentElement.clientWidth : 360;
+          var targetW = Math.min(390, Math.max(260, parentW));
           window.google.accounts.id.renderButton(wrap, {
             type: 'standard',
             theme: 'outline',
@@ -5919,10 +5920,15 @@
         }
         var cid = String((appCache.settings && appCache.settings.googleClientId) || '').trim();
         if (!cid) {
-          showToast('Google OAuth Client ID belum diatur. Masuk memakai Username & PIN lalu atur di tab Pengaturan.', 'error');
+          showToast('Google OAuth Client ID belum diisi di database Supabase. Masuk memakai Username & PIN lalu simpan Client ID di tab Pengaturan.', 'error');
           return;
         }
         renderGoogleLoginWidget();
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+          try { window.google.accounts.id.prompt(); } catch (e) {}
+        } else {
+          showToast('Memuat tombol Login Google...', 'success');
+        }
       });
       document.getElementById('btnCancelAdminLogin').addEventListener('click', function () {
         renderPublicList();

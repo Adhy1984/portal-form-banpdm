@@ -294,6 +294,9 @@ async function readSystemSettings() {
     if (r.kunci === 'TemaAktif' && r.nilai) result.temaAktif = normalizeThemeId(r.nilai);
     if (r.kunci === 'GoogleClientId') result.googleClientId = String(r.nilai || '').trim();
   }
+  if (!result.googleClientId && process.env.GOOGLE_CLIENT_ID) {
+    result.googleClientId = String(process.env.GOOGLE_CLIENT_ID).trim();
+  }
   return result;
 }
 
@@ -310,7 +313,7 @@ async function bumpAdminSessionEpoch() {
 }
 
 function getAllowedGoogleEmailsList(secMap) {
-  const raw = String((secMap && secMap.ADMIN_GOOGLE_EMAILS) || '');
+  const raw = String((secMap && secMap.ADMIN_GOOGLE_EMAILS) || process.env.ADMIN_GOOGLE_EMAILS || '');
   const parts = raw.split(/[,\n;]+/);
   const list = [];
   for (const p of parts) {
