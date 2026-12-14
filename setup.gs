@@ -35,10 +35,22 @@ function setupDatabase() {
     schema.HEADERS.PENGATURAN
   );
 
+  // 2b. Safe Migration Tab PenggunaSistem & RiwayatAktivitas
+  ensureSheetWithHeaders_(
+    ss,
+    schema.SHEETS.PENGGUNA,
+    schema.HEADERS.PENGGUNA
+  );
+  ensureSheetWithHeaders_(
+    ss,
+    schema.SHEETS.RIWAYAT,
+    schema.HEADERS.RIWAYAT
+  );
+
   if (settingsCreatedEmpty) {
     var settingsSheet = ss.getSheetByName(schema.SHEETS.PENGATURAN);
     settingsSheet.getRange(2, 1, 3, 3).setValues([
-      ['NamaInstansi', 'BAN PDM', nowStr],
+      ['NamaInstansi', 'BAN PDM PROVINSI NUSA TENGGARA TIMUR', nowStr],
       ['SubjudulInstansi', 'Portal Formulir & Daftar Hadir Digital', nowStr],
       ['LogoData', '', nowStr]
     ]);

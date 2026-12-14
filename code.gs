@@ -12,7 +12,9 @@ function getAppSchema_() {
     TIMEZONE: 'Asia/Jakarta',
     SHEETS: {
       MASTER_FORM: 'MasterForm',
-      PENGATURAN: 'PengaturanSistem'
+      PENGATURAN: 'PengaturanSistem',
+      PENGGUNA: 'PenggunaSistem',
+      RIWAYAT: 'RiwayatAktivitas'
     },
     HEADERS: {
       MASTER_FORM: [
@@ -27,7 +29,20 @@ function getAppSchema_() {
         'DiperbaruiPada',
         'BatasWaktu'
       ],
-      PENGATURAN: ['Kunci', 'Nilai', 'DiperbaruiPada']
+      PENGATURAN: ['Kunci', 'Nilai', 'DiperbaruiPada'],
+      PENGGUNA: [
+        'UserId',
+        'Username',
+        'NamaLengkap',
+        'Role',
+        'PinSalt',
+        'PinHash',
+        'Status',
+        'EmailGoogle',
+        'DibuatPada',
+        'DiperbaruiPada'
+      ],
+      RIWAYAT: ['LogId', 'Waktu', 'Aktor', 'Peran', 'Aksi', 'Target', 'Detail']
     },
     COL_FORM: {
       FORM_ID: 0,
@@ -46,6 +61,27 @@ function getAppSchema_() {
       NILAI: 1,
       DIPERBARUI_PADA: 2
     },
+    COL_USER: {
+      USER_ID: 0,
+      USERNAME: 1,
+      NAMA_LENGKAP: 2,
+      ROLE: 3,
+      PIN_SALT: 4,
+      PIN_HASH: 5,
+      STATUS: 6,
+      EMAIL_GOOGLE: 7,
+      DIBUAT_PADA: 8,
+      DIPERBARUI_PADA: 9
+    },
+    COL_LOG: {
+      LOG_ID: 0,
+      WAKTU: 1,
+      AKTOR: 2,
+      PERAN: 3,
+      AKSI: 4,
+      TARGET: 5,
+      DETAIL: 6
+    },
     COL_RESPON: {
       SUBMISI_ID: 0,
       WAKTU_ISI: 1
@@ -58,17 +94,23 @@ function getAppSchema_() {
  */
 function doGet(e) {
   var requestedFormId = '';
-  if (e && e.parameter && e.parameter.form) {
-    requestedFormId = String(e.parameter.form).trim();
+  var requestedAdmin = '';
+  var requestedTab = '';
+  if (e && e.parameter) {
+    if (e.parameter.form) requestedFormId = String(e.parameter.form).trim();
+    if (e.parameter.admin) requestedAdmin = String(e.parameter.admin).trim();
+    if (e.parameter.tab) requestedTab = String(e.parameter.tab).trim();
   }
 
   var template = HtmlService.createTemplateFromFile('index');
   template.initialFormIdJson = JSON.stringify(requestedFormId);
+  template.initialAdminFlagJson = JSON.stringify(requestedAdmin);
+  template.initialAdminTabJson = JSON.stringify(requestedTab);
   template.webAppUrlJson = JSON.stringify(getWebAppBaseUrl_());
 
   return template
     .evaluate()
-    .setTitle('Portal Formulir Dinamis BAN PDM')
+    .setTitle('Portal Formulir Dinamis BAN PDM Provinsi NTT')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -103,7 +145,12 @@ function doPost(e) {
       getFormResponses: getFormResponses,
       exportFormResponsesAll: exportFormResponsesAll,
       deleteFormResponse: deleteFormResponse,
-      saveSystemSettings: saveSystemSettings
+      saveSystemSettings: saveSystemSettings,
+      listUsers: listUsers,
+      saveUserAccount: saveUserAccount,
+      toggleUserStatus: toggleUserStatus,
+      deleteUserAccount: deleteUserAccount,
+      getActivityLogs: getActivityLogs
     };
 
     if (!actionHandlers.hasOwnProperty(action)) {
@@ -261,13 +308,15 @@ function submitFormResponse(payload) {
  * ============================================================================ */
 
 function checkAdminAuthStatus(token) {
-  var authed = isValidAdminToken_(token);
+  var sess = getValidAdminSession_(token, false);
+  var authed = Boolean(sess);
   return {
     success: true,
     isPinConfigured: isAdminPinConfigured_(),
     isUsernameConfigured: isAdminUsernameConfigured_(),
     isAuthenticated: authed,
-    username: authed ? getAdminUsername_() : ''
+    username: authed ? (sess.user || getAdminUsername_()) : '',
+    role: authed ? (sess.role || 'Admin') : ''
   };
 }
 
@@ -312,13 +361,15 @@ function setupInitialAdminPin(payload) {
       saveHashedAdminPin_(cleanPin);
     }
 
-    var sess = createAdminSessionToken_('setup', getAdminUsername_());
+    var sess = createAdminSessionToken_('setup', getAdminUsername_(), 'Admin');
+    appendActivityLog_(ss, getAdminUsername_(), 'Admin', 'Setup Akun Admin', getAdminUsername_(), 'Inisialisasi Username & PIN Admin');
     return {
       success: true,
       token: sess.token,
       sessionExpiresAt: sess.expiresAt,
       sessionTtlSec: sess.ttlSec,
       username: getAdminUsername_(),
+      role: 'Admin',
       message: 'Akun Admin berhasil disiapkan.'
     };
   } finally {
@@ -341,19 +392,50 @@ function loginAdmin(payload) {
   if (!isAdminPinConfigured_() || !isAdminUsernameConfigured_()) {
     throw new Error('Akun Admin belum lengkap. Silakan lengkapi Username & PIN terlebih dahulu.');
   }
-  if (!verifyAdminUsername_(cleanUser) || !verifyHashedAdminPin_(cleanPin)) {
-    recordFailedLoginAttempt_();
-    throw new Error('Username atau PIN Admin tidak cocok. Silakan periksa kembali.');
+
+  var ss = getActiveSpreadsheetSafe_();
+
+  // 1. Cek Admin Utama (ScriptProperties)
+  if (verifyAdminUsername_(cleanUser) && verifyHashedAdminPin_(cleanPin)) {
+    clearFailedLoginAttempts_();
+    var adminUser = getAdminUsername_();
+    var sessAdmin = createAdminSessionToken_('pin', adminUser, 'Admin');
+    appendActivityLog_(ss, adminUser, 'Admin', 'Login Admin', adminUser, 'Login menggunakan Username & PIN');
+    return {
+      success: true,
+      token: sessAdmin.token,
+      sessionExpiresAt: sessAdmin.expiresAt,
+      sessionTtlSec: sessAdmin.ttlSec,
+      username: adminUser,
+      role: 'Admin'
+    };
   }
-  clearFailedLoginAttempts_();
-  var sess = createAdminSessionToken_('pin', getAdminUsername_());
-  return {
-    success: true,
-    token: sess.token,
-    sessionExpiresAt: sess.expiresAt,
-    sessionTtlSec: sess.ttlSec,
-    username: getAdminUsername_()
-  };
+
+  // 2. Cek User Operator pada sheet PenggunaSistem
+  var matchedUser = findUserByUsername_(ss, cleanUser);
+  if (matchedUser) {
+    if (matchedUser.status !== 'Aktif') {
+      throw new Error('Akun User "' + matchedUser.username + '" sedang dinonaktifkan oleh Admin.');
+    }
+    if (verifySaltedHash_(matchedUser.pinSalt, cleanPin, matchedUser.pinHash)) {
+      clearFailedLoginAttempts_();
+      var sessUser = createAdminSessionToken_('pin', matchedUser.username, 'User');
+      appendActivityLog_(ss, matchedUser.username, 'User', 'Login User', matchedUser.username, 'Login Operator menggunakan Username & PIN');
+      return {
+        success: true,
+        token: sessUser.token,
+        sessionExpiresAt: sessUser.expiresAt,
+        sessionTtlSec: sessUser.ttlSec,
+        username: matchedUser.username,
+        namaLengkap: matchedUser.namaLengkap,
+        role: 'User'
+      };
+    }
+  }
+
+  recordFailedLoginAttempt_();
+  appendActivityLog_(ss, cleanUser || '-', 'Tamu', 'Login Gagal', cleanUser || '-', 'Username atau PIN tidak cocok');
+  throw new Error('Username atau PIN tidak cocok. Silakan periksa kembali.');
 }
 
 /**
@@ -371,11 +453,6 @@ function loginWithGoogleToken(payload) {
   var expectedClientId = String(settings.googleClientId || '').trim();
   if (!expectedClientId) {
     throw new Error('Google OAuth Client ID belum diatur di Pengaturan Admin.');
-  }
-
-  var allowedEmails = getAdminGoogleEmailsList_();
-  if (allowedEmails.length === 0) {
-    throw new Error('Daftar Email Admin Google yang diizinkan belum diatur di Pengaturan Admin.');
   }
 
   var resp = UrlFetchApp.fetch(
@@ -398,20 +475,44 @@ function loginWithGoogleToken(payload) {
   }
 
   var email = String(tokenInfo.email || '').trim().toLowerCase();
-  if (!email || allowedEmails.indexOf(email) === -1) {
-    throw new Error('Akun Google (' + (email || 'tidak diketahui') + ') tidak terdaftar sebagai Admin yang diizinkan.');
+  var allowedAdminEmails = getAdminGoogleEmailsList_();
+  if (email && allowedAdminEmails.indexOf(email) !== -1) {
+    var sessAdminG = createAdminSessionToken_('google', getAdminUsername_() || email, 'Admin');
+    appendActivityLog_(ss, getAdminUsername_() || email, 'Admin', 'Login Google', email, 'Login Admin via Akun Google');
+    return {
+      success: true,
+      token: sessAdminG.token,
+      sessionExpiresAt: sessAdminG.expiresAt,
+      sessionTtlSec: sessAdminG.ttlSec,
+      username: getAdminUsername_() || email,
+      email: email,
+      role: 'Admin',
+      nama: String(tokenInfo.name || '').trim()
+    };
   }
 
-  var sess = createAdminSessionToken_('google', email);
-  return {
-    success: true,
-    token: sess.token,
-    sessionExpiresAt: sess.expiresAt,
-    sessionTtlSec: sess.ttlSec,
-    username: getAdminUsername_() || email,
-    email: email,
-    nama: String(tokenInfo.name || '').trim()
-  };
+  // Cek apakah email terdaftar sebagai User Operator aktif di PenggunaSistem
+  var userByEmail = email ? findUserByGoogleEmail_(ss, email) : null;
+  if (userByEmail) {
+    if (userByEmail.status !== 'Aktif') {
+      throw new Error('Akun User (' + email + ') sedang dinonaktifkan oleh Admin.');
+    }
+    var sessUserG = createAdminSessionToken_('google', userByEmail.username, 'User');
+    appendActivityLog_(ss, userByEmail.username, 'User', 'Login Google', email, 'Login User via Akun Google');
+    return {
+      success: true,
+      token: sessUserG.token,
+      sessionExpiresAt: sessUserG.expiresAt,
+      sessionTtlSec: sessUserG.ttlSec,
+      username: userByEmail.username,
+      email: email,
+      role: 'User',
+      nama: userByEmail.namaLengkap || String(tokenInfo.name || '').trim()
+    };
+  }
+
+  appendActivityLog_(ss, email || '-', 'Tamu', 'Login Google Ditolak', email || '-', 'Email Google tidak terdaftar sebagai Admin maupun User');
+  throw new Error('Akun Google (' + (email || 'tidak diketahui') + ') tidak terdaftar sebagai Admin maupun User yang diizinkan.');
 }
 
 function pingAdminSession(payload) {
@@ -420,20 +521,29 @@ function pingAdminSession(payload) {
   return {
     success: true,
     sessionExpiresAt: sess.expiresAt,
-    sessionTtlSec: getAdminSessionTtlSec_()
+    sessionTtlSec: getAdminSessionTtlSec_(),
+    role: sess.role || 'Admin'
   };
 }
 
-function logoutAdmin(token) {
-  var tok = (token && typeof token === 'object') ? token.token : token;
+function logoutAdmin(payload) {
+  var tok = (payload && typeof payload === 'object') ? payload.token : payload;
+  var reason = (payload && typeof payload === 'object' && payload.reason) ? String(payload.reason) : 'Manual';
   if (tok) {
+    var existingSess = getValidAdminSession_(tok, false);
+    if (existingSess) {
+      try {
+        var ss = getActiveSpreadsheetSafe_();
+        appendActivityLog_(ss, existingSess.user || '-', existingSess.role || 'Admin', reason === 'idle' ? 'Auto-Logout 5 Menit' : 'Logout', existingSess.user || '-', 'Sesi ditutup (' + reason + ')');
+      } catch (e) {}
+    }
     CacheService.getScriptCache().remove('ADMIN_TOKEN_' + String(tok));
   }
   return { success: true };
 }
 
 function changeAdminPin(payload) {
-  requireAdminToken_(payload && payload.token);
+  var sess = requireAdminToken_(payload && payload.token, false, 'Admin');
 
   var oldPin = String((payload && payload.oldPin) || '').trim();
   var newPin = String((payload && payload.newPin) || '').trim();
@@ -460,7 +570,9 @@ function changeAdminPin(payload) {
 
   // Hanguskan seluruh token sesi lama & terbitkan token rotasi baru
   bumpAdminSessionEpoch_();
-  var rotated = createAdminSessionToken_('pin-rotate', getAdminUsername_());
+  var rotated = createAdminSessionToken_('pin-rotate', getAdminUsername_(), 'Admin');
+  var ss = getActiveSpreadsheetSafe_();
+  appendActivityLog_(ss, sess.user || getAdminUsername_(), 'Admin', 'Ubah Kredensial Admin', getAdminUsername_(), newPin ? 'Username/PIN Admin diperbarui' : 'Username Admin diperbarui');
 
   return {
     success: true,
@@ -468,6 +580,7 @@ function changeAdminPin(payload) {
     sessionExpiresAt: rotated.expiresAt,
     sessionTtlSec: rotated.ttlSec,
     username: getAdminUsername_(),
+    role: 'Admin',
     message: 'Kredensial Admin berhasil diperbarui.'
   };
 }
@@ -481,7 +594,8 @@ function changeAdminPin(payload) {
  * serta metrik ringkas dashboard.
  */
 function getAdminDashboardData(payload) {
-  requireAdminToken_(payload && payload.token);
+  var sess = requireAdminToken_(payload && payload.token);
+  var role = sess.role || 'Admin';
 
   var ss = getActiveSpreadsheetSafe_();
   ensureBaseInitializedIfEmpty_(ss);
@@ -577,8 +691,10 @@ function getAdminDashboardData(payload) {
     settings: settings,
     serverNowMs: new Date().getTime(),
     webAppUrl: getWebAppBaseUrl_(),
-    adminUsername: getAdminUsername_(),
-    adminGoogleEmails: getAdminGoogleEmails_()
+    adminUsername: sess.user || getAdminUsername_(),
+    role: role,
+    adminGoogleEmails: (role === 'Admin') ? getAdminGoogleEmails_() : '',
+    users: (role === 'Admin') ? readAllUsersPublic_(ss) : []
   };
 }
 
@@ -621,7 +737,7 @@ function collectFormAnalytics_(ss, rawSheetName, schema, dailyCountMap) {
  * Penambahan kolom baru selalu ditambahkan di sebelah kanan sheet respon (Safe Migration).
  */
 function saveFormConfig(payload) {
-  requireAdminToken_(payload && payload.token);
+  var sess = requireAdminToken_(payload && payload.token);
 
   if (!payload || !payload.judul || !String(payload.judul).trim()) {
     throw new Error('Judul formulir wajib diisi.');
@@ -763,6 +879,7 @@ function saveFormConfig(payload) {
     }
 
     SpreadsheetApp.flush();
+    appendActivityLog_(ss, sess.user || '-', sess.role || 'Admin', existingForm ? 'Ubah Formulir' : 'Buat Formulir', formId, judul);
 
     return {
       success: true,
@@ -777,7 +894,7 @@ function saveFormConfig(payload) {
  * Mengubah status formulir (Aktif / Nonaktif).
  */
 function toggleFormStatus(payload) {
-  requireAdminToken_(payload && payload.token);
+  var sess = requireAdminToken_(payload && payload.token);
   var formId = String((payload && payload.formId) || '').trim();
   if (!formId) {
     throw new Error('Form ID diperlukan.');
@@ -802,6 +919,7 @@ function toggleFormStatus(payload) {
         masterSheet.getRange(i + 2, schema.COL_FORM.STATUS + 1).setValue(newStatus);
         masterSheet.getRange(i + 2, schema.COL_FORM.DIPERBARUI_PADA + 1).setValue(nowStr);
         SpreadsheetApp.flush();
+        appendActivityLog_(ss, sess.user || '-', sess.role || 'Admin', 'Ubah Status Formulir', formId, 'Status menjadi ' + newStatus);
         return {
           success: true,
           formId: formId,
@@ -857,7 +975,7 @@ function getFormResponses(payload) {
  * Mengambil seluruh baris terfilter (untuk Export CSV atau Cetak Daftar Hadir PDF).
  */
 function exportFormResponsesAll(payload) {
-  requireAdminToken_(payload && payload.token);
+  var sess = requireAdminToken_(payload && payload.token);
 
   var formId = String((payload && payload.formId) || '').trim();
   if (!formId) {
@@ -876,6 +994,17 @@ function exportFormResponsesAll(payload) {
 
   var filtered = queryResponseRows_(ss, form, search, dateFrom, dateTo);
   var cappedRows = filtered.rows.slice(0, 1500);
+  var logType = String((payload && payload.logType) || '').trim().toLowerCase();
+  if (logType === 'excel' || logType === 'pdf') {
+    appendActivityLog_(
+      ss,
+      sess.user || '-',
+      sess.role || 'Admin',
+      logType === 'excel' ? 'Export Excel' : 'Cetak PDF',
+      formId,
+      form.judul + ' (' + cappedRows.length + ' baris)'
+    );
+  }
 
   return {
     success: true,
@@ -890,7 +1019,7 @@ function exportFormResponsesAll(payload) {
  * Menghapus satu baris respon berdasarkan SubmisiId.
  */
 function deleteFormResponse(payload) {
-  requireAdminToken_(payload && payload.token);
+  var sess = requireAdminToken_(payload && payload.token);
 
   var formId = String((payload && payload.formId) || '').trim();
   var submisiId = String((payload && payload.submisiId) || '').trim();
@@ -919,6 +1048,7 @@ function deleteFormResponse(payload) {
       if (idColumnValues[i][schema.COL_RESPON.SUBMISI_ID] === submisiId) {
         sheet.deleteRow(i + 2);
         SpreadsheetApp.flush();
+        appendActivityLog_(ss, sess.user || '-', sess.role || 'Admin', 'Hapus Respon', submisiId, 'Form ' + formId);
         return { success: true, submisiId: submisiId };
       }
     }
@@ -933,9 +1063,9 @@ function deleteFormResponse(payload) {
  * Menyimpan pengaturan identitas (Nama Instansi, Subjudul, Logo BAN PDM, Tema, dan Login Google).
  */
 function saveSystemSettings(payload) {
-  requireAdminToken_(payload && payload.token);
+  var sess = requireAdminToken_(payload && payload.token, false, 'Admin');
 
-  var namaInstansi = sanitizePlainText_(payload.namaInstansi || 'BAN PDM', 100);
+  var namaInstansi = sanitizePlainText_(payload.namaInstansi || 'BAN PDM PROVINSI NUSA TENGGARA TIMUR', 100);
   var subjudulInstansi = sanitizePlainText_(payload.subjudulInstansi || '', 160);
   var logoData = String(payload.logoData || '').trim();
   var temaAktif = normalizeThemeId_(payload.temaAktif);
@@ -981,6 +1111,7 @@ function saveSystemSettings(payload) {
     }
 
     SpreadsheetApp.flush();
+    appendActivityLog_(ss, sess.user || '-', 'Admin', 'Simpan Pengaturan', namaInstansi, 'Tema: ' + temaAktif);
 
     return {
       success: true,
@@ -996,6 +1127,259 @@ function saveSystemSettings(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ============================================================================
+ * MANAJEMEN USER (KHUSUS ADMIN) & RIWAYAT AKTIVITAS
+ * ============================================================================ */
+
+function listUsers(payload) {
+  requireAdminToken_(payload && payload.token, false, 'Admin');
+  var ss = getActiveSpreadsheetSafe_();
+  return {
+    success: true,
+    users: readAllUsersPublic_(ss)
+  };
+}
+
+function saveUserAccount(payload) {
+  var sess = requireAdminToken_(payload && payload.token, false, 'Admin');
+
+  var editUserId = String((payload && payload.userId) || '').trim();
+  var username = sanitizePlainText_((payload && payload.username) || '', 40);
+  var namaLengkap = sanitizePlainText_((payload && payload.namaLengkap) || '', 100);
+  var plainPin = String((payload && payload.pin) || '').trim();
+  var emailGoogle = sanitizePlainText_((payload && payload.emailGoogle) || '', 120).toLowerCase();
+  var status = (payload && payload.status === 'Nonaktif') ? 'Nonaktif' : 'Aktif';
+
+  if (username.length < 3 || username.length > 40 || /\s/.test(username)) {
+    throw new Error('Username User minimal 3 karakter, maksimal 40 karakter, dan tanpa spasi.');
+  }
+  if (!namaLengkap) {
+    throw new Error('Nama lengkap User wajib diisi.');
+  }
+  if (!editUserId && (plainPin.length < 4 || plainPin.length > 32)) {
+    throw new Error('PIN User baru minimal 4 karakter dan maksimal 32 karakter.');
+  }
+  if (editUserId && plainPin && (plainPin.length < 4 || plainPin.length > 32)) {
+    throw new Error('PIN baru minimal 4 karakter dan maksimal 32 karakter.');
+  }
+  if (emailGoogle && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailGoogle)) {
+    throw new Error('Format Email Google User tidak valid.');
+  }
+  if (getAdminUsername_().toLowerCase() === username.toLowerCase()) {
+    throw new Error('Username tidak boleh sama dengan Username Admin Utama.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    var ss = getActiveSpreadsheetSafe_();
+    var schema = getAppSchema_();
+    ensureSheetWithHeaders_(ss, schema.SHEETS.PENGGUNA, schema.HEADERS.PENGGUNA);
+    var sheet = ss.getSheetByName(schema.SHEETS.PENGGUNA);
+    var existing = readAllUsersRaw_(ss);
+    var nowStr = formatJakartaTime_(new Date());
+
+    var targetRow = -1;
+    var oldUser = null;
+    for (var i = 0; i < existing.length; i++) {
+      var u = existing[i];
+      if (editUserId && u.userId === editUserId) {
+        targetRow = u.rowNumber;
+        oldUser = u;
+      } else {
+        if (u.username.toLowerCase() === username.toLowerCase()) {
+          throw new Error('Username "' + username + '" sudah dipakai oleh user lain.');
+        }
+        if (emailGoogle && u.emailGoogle && u.emailGoogle.toLowerCase() === emailGoogle) {
+          throw new Error('Email Google "' + emailGoogle + '" sudah terdaftar pada user lain.');
+        }
+      }
+    }
+
+    if (editUserId && !oldUser) {
+      throw new Error('Akun User yang ingin diubah tidak ditemukan.');
+    }
+
+    var userId = oldUser ? oldUser.userId : generateNextSequentialId_(sheet, schema.COL_USER.USER_ID, 'USR-');
+    var pinSalt = oldUser ? oldUser.pinSalt : '';
+    var pinHash = oldUser ? oldUser.pinHash : '';
+    if (plainPin) {
+      pinSalt = Utilities.getUuid();
+      pinHash = computeSha256Hex_(pinSalt + ':' + plainPin);
+    }
+
+    var rowData = [
+      userId,
+      username,
+      namaLengkap,
+      'User',
+      pinSalt,
+      pinHash,
+      status,
+      emailGoogle,
+      oldUser ? oldUser.dibuatPada : nowStr,
+      nowStr
+    ];
+
+    if (targetRow > 0) {
+      sheet.getRange(targetRow, 1, 1, rowData.length).setValues([rowData]);
+    } else {
+      sheet.appendRow(rowData);
+    }
+    SpreadsheetApp.flush();
+
+    appendActivityLog_(
+      ss,
+      sess.user || '-',
+      'Admin',
+      oldUser ? 'Ubah User' : 'Tambah User',
+      userId,
+      username + ' (' + namaLengkap + ')'
+    );
+
+    return {
+      success: true,
+      users: readAllUsersPublic_(ss)
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function toggleUserStatus(payload) {
+  var sess = requireAdminToken_(payload && payload.token, false, 'Admin');
+  var userId = String((payload && payload.userId) || '').trim();
+  if (!userId) {
+    throw new Error('ID User diperlukan.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    var ss = getActiveSpreadsheetSafe_();
+    var schema = getAppSchema_();
+    var sheet = ss.getSheetByName(schema.SHEETS.PENGGUNA);
+    if (!sheet || sheet.getLastRow() < 2) {
+      throw new Error('Data pengguna tidak ditemukan.');
+    }
+    var users = readAllUsersRaw_(ss);
+    for (var i = 0; i < users.length; i++) {
+      if (users[i].userId === userId) {
+        var nextStatus = (users[i].status === 'Aktif') ? 'Nonaktif' : 'Aktif';
+        var nowStr = formatJakartaTime_(new Date());
+        sheet.getRange(users[i].rowNumber, schema.COL_USER.STATUS + 1).setValue(nextStatus);
+        sheet.getRange(users[i].rowNumber, schema.COL_USER.DIPERBARUI_PADA + 1).setValue(nowStr);
+        SpreadsheetApp.flush();
+        appendActivityLog_(ss, sess.user || '-', 'Admin', 'Ubah Status User', userId, users[i].username + ' -> ' + nextStatus);
+        return { success: true, users: readAllUsersPublic_(ss) };
+      }
+    }
+    throw new Error('User tidak ditemukan.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteUserAccount(payload) {
+  var sess = requireAdminToken_(payload && payload.token, false, 'Admin');
+  var userId = String((payload && payload.userId) || '').trim();
+  if (!userId) {
+    throw new Error('ID User diperlukan.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    var ss = getActiveSpreadsheetSafe_();
+    var schema = getAppSchema_();
+    var sheet = ss.getSheetByName(schema.SHEETS.PENGGUNA);
+    if (!sheet || sheet.getLastRow() < 2) {
+      throw new Error('Data pengguna tidak ditemukan.');
+    }
+    var users = readAllUsersRaw_(ss);
+    for (var i = 0; i < users.length; i++) {
+      if (users[i].userId === userId) {
+        var delUsername = users[i].username;
+        sheet.deleteRow(users[i].rowNumber);
+        SpreadsheetApp.flush();
+        appendActivityLog_(ss, sess.user || '-', 'Admin', 'Hapus User', userId, delUsername);
+        return { success: true, users: readAllUsersPublic_(ss) };
+      }
+    }
+    throw new Error('User tidak ditemukan.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getActivityLogs(payload) {
+  requireAdminToken_(payload && payload.token, false, 'Admin');
+
+  var ss = getActiveSpreadsheetSafe_();
+  var schema = getAppSchema_();
+  ensureSheetWithHeaders_(ss, schema.SHEETS.RIWAYAT, schema.HEADERS.RIWAYAT);
+  var sheet = ss.getSheetByName(schema.SHEETS.RIWAYAT);
+
+  var search = String((payload && payload.search) || '').trim().toLowerCase();
+  var roleFilter = String((payload && payload.roleFilter) || 'ALL').trim();
+  var dateFrom = String((payload && payload.dateFrom) || '').trim();
+  var dateTo = String((payload && payload.dateTo) || '').trim();
+  var limit = Math.max(1, Math.min(100, Number((payload && payload.limit) || 20)));
+  var offset = Math.max(0, Number((payload && payload.offset) || 0));
+
+  if (!sheet || sheet.getLastRow() < 2) {
+    return { success: true, logs: [], totalCount: 0, filteredCount: 0, limit: limit, offset: offset };
+  }
+
+  var rawRows = sheet.getRange(2, 1, sheet.getLastRow() - 1, schema.HEADERS.RIWAYAT.length).getDisplayValues();
+  var matched = [];
+
+  for (var i = rawRows.length - 1; i >= 0; i--) {
+    var r = rawRows[i];
+    var logId = r[schema.COL_LOG.LOG_ID] || '';
+    var waktu = r[schema.COL_LOG.WAKTU] || '';
+    var aktor = r[schema.COL_LOG.AKTOR] || '';
+    var peran = r[schema.COL_LOG.PERAN] || '';
+    var aksi = r[schema.COL_LOG.AKSI] || '';
+    var target = r[schema.COL_LOG.TARGET] || '';
+    var detail = r[schema.COL_LOG.DETAIL] || '';
+    if (!logId && !waktu) continue;
+
+    if (roleFilter !== 'ALL' && peran !== roleFilter) continue;
+    var rowDate = waktu.slice(0, 10);
+    if (dateFrom && rowDate < dateFrom) continue;
+    if (dateTo && rowDate > dateTo) continue;
+
+    if (search) {
+      var hay = [logId, waktu, aktor, peran, aksi, target, detail].join(' ').toLowerCase();
+      if (hay.indexOf(search) === -1) continue;
+    }
+
+    matched.push({
+      logId: logId,
+      waktu: waktu,
+      aktor: aktor,
+      peran: peran,
+      aksi: aksi,
+      target: target,
+      detail: detail
+    });
+  }
+
+  var paged = matched.slice(offset, offset + limit);
+  return {
+    success: true,
+    logs: paged,
+    totalCount: rawRows.length,
+    filteredCount: matched.length,
+    limit: limit,
+    offset: offset
+  };
 }
 
 /* ============================================================================
@@ -1025,6 +1409,14 @@ function ensureBaseInitializedIfEmpty_(ss) {
   if (!master || !settings) {
     setupDatabase();
     return;
+  }
+  if (!ss.getSheetByName(schema.SHEETS.PENGGUNA)) {
+    ensureSheetWithHeaders_(ss, schema.SHEETS.PENGGUNA, schema.HEADERS.PENGGUNA);
+    SpreadsheetApp.flush();
+  }
+  if (!ss.getSheetByName(schema.SHEETS.RIWAYAT)) {
+    ensureSheetWithHeaders_(ss, schema.SHEETS.RIWAYAT, schema.HEADERS.RIWAYAT);
+    SpreadsheetApp.flush();
   }
   // Safe Migration otomatis jika ada penambahan kolom baru di MasterForm (mis. BatasWaktu)
   if (master.getLastColumn() < schema.HEADERS.MASTER_FORM.length) {
@@ -1068,8 +1460,9 @@ function autoCloseExpiredForms_(ss) {
 function readSystemSettings_(ss) {
   var schema = getAppSchema_();
   var sheet = ss.getSheetByName(schema.SHEETS.PENGATURAN);
+  var defaultBrand = 'BAN PDM PROVINSI NUSA TENGGARA TIMUR';
   var result = {
-    namaInstansi: 'BAN PDM',
+    namaInstansi: defaultBrand,
     subjudulInstansi: 'Portal Formulir & Daftar Hadir Digital',
     logoData: '',
     temaAktif: 'ntt-sabana',
@@ -1089,6 +1482,19 @@ function readSystemSettings_(ss) {
     if (key === 'LogoData') result.logoData = val;
     if (key === 'TemaAktif' && val) result.temaAktif = normalizeThemeId_(val);
     if (key === 'GoogleClientId') result.googleClientId = String(val || '').trim();
+  }
+
+  // Migrasi satu kali dari label default v1 ('BAN PDM') ke nama resmi provinsi NTT
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('MIGRATED_BRAND_NTT_V20') !== '1') {
+    if (result.namaInstansi === 'BAN PDM') {
+      result.namaInstansi = defaultBrand;
+      try {
+        upsertSettingRow_(sheet, schema, 'NamaInstansi', defaultBrand, formatJakartaTime_(new Date()));
+        SpreadsheetApp.flush();
+      } catch (e) {}
+    }
+    props.setProperty('MIGRATED_BRAND_NTT_V20', '1');
   }
 
   return result;
@@ -1553,14 +1959,110 @@ function clearFailedLoginAttempts_() {
   cache.remove('ADMIN_LOGIN_LOCK');
 }
 
-function createAdminSessionToken_(authMethod, actorLabel) {
+function verifySaltedHash_(salt, plainPin, expectedHash) {
+  if (!salt || !expectedHash || !plainPin) return false;
+  return computeSha256Hex_(String(salt) + ':' + String(plainPin)) === String(expectedHash);
+}
+
+function readAllUsersRaw_(ss) {
+  var schema = getAppSchema_();
+  var sheet = ss.getSheetByName(schema.SHEETS.PENGGUNA);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, schema.HEADERS.PENGGUNA.length).getDisplayValues();
+  var list = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (!r[schema.COL_USER.USER_ID] || !r[schema.COL_USER.USERNAME]) continue;
+    list.push({
+      rowNumber: i + 2,
+      userId: r[schema.COL_USER.USER_ID],
+      username: r[schema.COL_USER.USERNAME],
+      namaLengkap: r[schema.COL_USER.NAMA_LENGKAP] || '',
+      role: r[schema.COL_USER.ROLE] || 'User',
+      pinSalt: r[schema.COL_USER.PIN_SALT] || '',
+      pinHash: r[schema.COL_USER.PIN_HASH] || '',
+      status: r[schema.COL_USER.STATUS] || 'Aktif',
+      emailGoogle: r[schema.COL_USER.EMAIL_GOOGLE] || '',
+      dibuatPada: r[schema.COL_USER.DIBUAT_PADA] || '',
+      diperbaruiPada: r[schema.COL_USER.DIPERBARUI_PADA] || ''
+    });
+  }
+  return list;
+}
+
+function readAllUsersPublic_(ss) {
+  return readAllUsersRaw_(ss).map(function (u) {
+    return {
+      userId: u.userId,
+      username: u.username,
+      namaLengkap: u.namaLengkap,
+      role: u.role,
+      status: u.status,
+      emailGoogle: u.emailGoogle,
+      dibuatPada: u.dibuatPada,
+      diperbaruiPada: u.diperbaruiPada
+    };
+  });
+}
+
+function findUserByUsername_(ss, username) {
+  var target = String(username || '').trim().toLowerCase();
+  if (!target) return null;
+  var users = readAllUsersRaw_(ss);
+  for (var i = 0; i < users.length; i++) {
+    if (users[i].username.toLowerCase() === target) {
+      return users[i];
+    }
+  }
+  return null;
+}
+
+function findUserByGoogleEmail_(ss, email) {
+  var target = String(email || '').trim().toLowerCase();
+  if (!target) return null;
+  var users = readAllUsersRaw_(ss);
+  for (var i = 0; i < users.length; i++) {
+    if (users[i].emailGoogle && users[i].emailGoogle.toLowerCase() === target) {
+      return users[i];
+    }
+  }
+  return null;
+}
+
+function appendActivityLog_(ss, aktor, peran, aksi, target, detail) {
+  try {
+    var schema = getAppSchema_();
+    ensureSheetWithHeaders_(ss, schema.SHEETS.RIWAYAT, schema.HEADERS.RIWAYAT);
+    var sheet = ss.getSheetByName(schema.SHEETS.RIWAYAT);
+    var now = new Date();
+    var nowStr = formatJakartaTime_(now);
+    var dateKey = Utilities.formatDate(now, schema.TIMEZONE, 'yyyyMMdd');
+    var logId = generateNextSequentialId_(sheet, schema.COL_LOG.LOG_ID, 'LOG-' + dateKey + '-');
+    sheet.appendRow([
+      logId,
+      nowStr,
+      sanitizeCellForSheet_(sanitizePlainText_(aktor || '-', 80), 'text'),
+      sanitizeCellForSheet_(sanitizePlainText_(peran || '-', 30), 'text'),
+      sanitizeCellForSheet_(sanitizePlainText_(aksi || '-', 80), 'text'),
+      sanitizeCellForSheet_(sanitizePlainText_(target || '-', 100), 'text'),
+      sanitizeCellForSheet_(sanitizePlainText_(detail || '', 260), 'text')
+    ]);
+    SpreadsheetApp.flush();
+  } catch (err) {
+    Logger.log('appendActivityLog_ gagal: ' + (err && err.message ? err.message : err));
+  }
+}
+
+function createAdminSessionToken_(authMethod, actorLabel, role) {
   var token = Utilities.getUuid();
   var ttlSec = getAdminSessionTtlSec_();
   var nowMs = new Date().getTime();
   var expiresAt = nowMs + (ttlSec * 1000);
+  var cleanRole = (role === 'User') ? 'User' : 'Admin';
   var payload = {
     epoch: getAdminSessionEpoch_(),
     user: String(actorLabel || ''),
+    role: cleanRole,
     method: String(authMethod || 'pin'),
     issuedAt: nowMs,
     lastActiveAt: nowMs,
@@ -1608,10 +2110,13 @@ function isValidAdminToken_(token) {
   return Boolean(getValidAdminSession_(token, false));
 }
 
-function requireAdminToken_(token, forceRefresh) {
+function requireAdminToken_(token, forceRefresh, requiredRole) {
   var sess = getValidAdminSession_(token, forceRefresh ? 'force' : true);
   if (!sess) {
     throw new Error('Sesi Admin telah berakhir (batas 5 menit). Silakan login kembali.');
+  }
+  if (requiredRole === 'Admin' && (sess.role || 'Admin') !== 'Admin') {
+    throw new Error('Akses ditolak. Menu atau fitur ini hanya dapat diakses oleh Admin.');
   }
   return sess;
 }
