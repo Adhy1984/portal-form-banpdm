@@ -11,6 +11,8 @@
 *.jpeg
 *.png
 api/**
+src/**
+assets/**
 .git/**
 .github/**
 .vercel/**

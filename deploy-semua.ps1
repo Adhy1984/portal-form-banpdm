@@ -1,5 +1,6 @@
 param(
-  [string]$Message = ""
+  [string]$Message = "",
+  [switch]$IncludeGas
 )
 
 $ErrorActionPreference = "Stop"
@@ -11,28 +12,28 @@ if (-not $Message) {
 
 $DeploymentId = "AKfycbxrc7fyGHsmmA97CYyUz879QHhMRBBpL1VWAp4a5akpwjQNNi2Vdg2FTfDAsLIFA7M1"
 
-Write-Host "=== [1/4] Verifikasi sintaks file lokal ===" -ForegroundColor Cyan
-node -e "const fs = require('fs'); const vm = require('vm'); new vm.Script(fs.readFileSync('api/rpc.js','utf8'), {filename:'api/rpc.js'}); new vm.Script(fs.readFileSync('setup.gs','utf8')); new vm.Script(fs.readFileSync('code.gs','utf8')); const html = fs.readFileSync('index.html','utf8'); const m = html.match(/<script>([\s\S]*?)<\/script>/); if(!m) throw new Error('Script tag tidak ditemukan'); new vm.Script(m[1]); console.log('SYNTAX_OK');"
+Write-Host "=== [1/3] Build & Minify Aset Frontend (src/ -> assets/) ===" -ForegroundColor Cyan
+& npx.cmd --yes esbuild src/styles.css --minify --outfile=assets/app.min.css
+if ($LASTEXITCODE -ne 0) { exit 1 }
+& npx.cmd --yes esbuild src/app.js --minify --outfile=assets/app.min.js
+if ($LASTEXITCODE -ne 0) { exit 1 }
+
+Write-Host "=== [2/3] Verifikasi sintaks backend & frontend ===" -ForegroundColor Cyan
+node -e "const fs = require('fs'); const vm = require('vm'); new vm.Script(fs.readFileSync('api/rpc.js','utf8'), {filename:'api/rpc.js'}); new vm.Script(fs.readFileSync('src/app.js','utf8'), {filename:'src/app.js'}); new vm.Script(fs.readFileSync('assets/app.min.js','utf8'), {filename:'assets/app.min.js'}); console.log('SYNTAX_OK');"
 if ($LASTEXITCODE -ne 0) {
   Write-Error "Verifikasi sintaks gagal. Deploy dibatalkan."
   exit 1
 }
 
-Write-Host "=== [2/4] Push kode ke Google Apps Script ===" -ForegroundColor Cyan
-& clasp.cmd push --force
-if ($LASTEXITCODE -ne 0) {
-  Write-Error "clasp push gagal. Pastikan sudah login clasp."
-  exit 1
+if ($IncludeGas) {
+  Write-Host "=== [Opsional] Push kode backend GAS ===" -ForegroundColor Cyan
+  & clasp.cmd push --force
+  if ($LASTEXITCODE -ne 0) { exit 1 }
+  & clasp.cmd update-deployment $DeploymentId -d $Message
+  if ($LASTEXITCODE -ne 0) { exit 1 }
 }
 
-Write-Host "=== [3/4] Update deployment Web App Google Apps Script ===" -ForegroundColor Cyan
-& clasp.cmd update-deployment $DeploymentId -d $Message
-if ($LASTEXITCODE -ne 0) {
-  Write-Error "clasp update-deployment gagal."
-  exit 1
-}
-
-Write-Host "=== [4/4] Commit & Push ke GitHub (memicu auto-deploy Vercel) ===" -ForegroundColor Cyan
+Write-Host "=== [3/3] Commit & Push ke GitHub (memicu auto-deploy Vercel) ===" -ForegroundColor Cyan
 $changes = git status --porcelain
 if ($changes) {
   git add .
@@ -42,7 +43,7 @@ if ($changes) {
   git push origin main
   if ($LASTEXITCODE -ne 0) { exit 1 }
   Write-Host "Push ke GitHub berhasil! Vercel otomatis melakukan build & deploy ke:" -ForegroundColor Green
-  Write-Host "https://portal-form-banpdm.vercel.app" -ForegroundColor Green
+  Write-Host "https://formbanpdmntt.my.id" -ForegroundColor Green
 } else {
   $ahead = git rev-list --count "origin/main..HEAD" 2>$null
   if ($ahead -and [int]$ahead -gt 0) {
@@ -54,4 +55,4 @@ if ($changes) {
   }
 }
 
-Write-Host "Selesai! Apps Script, GitHub, dan Vercel tersinkron." -ForegroundColor Green
+Write-Host "Selesai! GitHub dan Vercel tersinkron." -ForegroundColor Green
