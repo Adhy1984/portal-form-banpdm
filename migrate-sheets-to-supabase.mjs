@@ -27,11 +27,14 @@ const bundle = JSON.parse(fs.readFileSync(bundlePath, 'utf8'));
 
 async function sbUpsert(table, rows, onConflict) {
   if (!rows || !rows.length) return;
+  const authHeaders = { apikey: SERVICE_KEY };
+  if (!SERVICE_KEY.startsWith('sb_secret_') && SERVICE_KEY.split('.').length === 3) {
+    authHeaders.Authorization = `Bearer ${SERVICE_KEY}`;
+  }
   const resp = await fetch(`${SUPABASE_URL}/rest/v1/${table}?on_conflict=${encodeURIComponent(onConflict)}`, {
     method: 'POST',
     headers: {
-      apikey: SERVICE_KEY,
-      Authorization: `Bearer ${SERVICE_KEY}`,
+      ...authHeaders,
       'Content-Type': 'application/json',
       Prefer: 'resolution=merge-duplicates'
     },

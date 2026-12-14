@@ -25,14 +25,24 @@ function getSupabaseConfig() {
   return { url, key };
 }
 
+function buildSupabaseAuthHeaders(key) {
+  const cleanKey = String(key || '').trim();
+  const headers = { apikey: cleanKey };
+  // Kunci JWT lama (eyJ...) wajib Authorization: Bearer; kunci baru (sb_secret_...) cukup di header apikey.
+  if (!cleanKey.startsWith('sb_secret_') && cleanKey.split('.').length === 3) {
+    headers.Authorization = 'Bearer ' + cleanKey;
+  }
+  return headers;
+}
+
 async function sbRest(pathAndQuery, options = {}) {
   const cfg = getSupabaseConfig();
   const method = options.method || 'GET';
-  const headers = Object.assign({
-    apikey: cfg.key,
-    Authorization: 'Bearer ' + cfg.key,
-    'Content-Type': 'application/json'
-  }, options.headers || {});
+  const headers = Object.assign(
+    buildSupabaseAuthHeaders(cfg.key),
+    { 'Content-Type': 'application/json' },
+    options.headers || {}
+  );
 
   const resp = await fetch(cfg.url + '/rest/v1/' + pathAndQuery, {
     method,
@@ -115,11 +125,7 @@ async function createSignedStorageUploadUrl(objectPath) {
     cfg.url + '/storage/v1/object/upload/sign/' + PDF_BUCKET + '/' + encodedPath,
     {
       method: 'POST',
-      headers: {
-        apikey: cfg.key,
-        Authorization: 'Bearer ' + cfg.key,
-        'Content-Type': 'application/json'
-      },
+      headers: Object.assign(buildSupabaseAuthHeaders(cfg.key), { 'Content-Type': 'application/json' }),
       body: JSON.stringify({})
     }
   );
@@ -143,12 +149,10 @@ async function uploadPdfBufferToStorage(objectPath, base64Data) {
     cfg.url + '/storage/v1/object/' + PDF_BUCKET + '/' + encodedPath,
     {
       method: 'POST',
-      headers: {
-        apikey: cfg.key,
-        Authorization: 'Bearer ' + cfg.key,
+      headers: Object.assign(buildSupabaseAuthHeaders(cfg.key), {
         'Content-Type': 'application/pdf',
         'x-upsert': 'true'
-      },
+      }),
       body: buffer
     }
   );
