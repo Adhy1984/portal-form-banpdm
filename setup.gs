@@ -113,6 +113,16 @@ function otorisasiDrive() {
 }
 
 /**
+ * Jalankan fungsi ini 1 kali di Apps Script Editor agar Google Apps Script
+ * meminta izin UrlFetchApp (script.external_request) untuk verifikasi Login Google.
+ */
+function otorisasiLoginGoogle() {
+  var resp = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', { muteHttpExceptions: true });
+  Logger.log('Izin UrlFetchApp aktif untuk Login Google. HTTP status cek endpoint: ' + resp.getResponseCode());
+  return { success: true, status: resp.getResponseCode() };
+}
+
+/**
  * Opsional: jalankan di Apps Script Editor untuk mengatur Google OAuth Client ID
  * dan daftar email Admin Google yang diizinkan (dipisahkan koma), serta memicu izin UrlFetchApp.
  */
