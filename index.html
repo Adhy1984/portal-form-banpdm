@@ -57,7 +57,7 @@
       min-height: 100vh;
     }
 
-    /* Background Vektor Cultural NTT (Anchored Full-Screen Desktop & Mobile) */
+    /* Background Vektor Cultural NTT (5 Tema Beranimasi) */
     .ntt-bg-layer {
       position: fixed;
       inset: 0;
@@ -65,6 +65,35 @@
       pointer-events: none;
       overflow: hidden;
       background: linear-gradient(180deg, #FBF4E6 0%, #FAF0DD 55%, #F6E8D1 100%);
+      transition: background 0.45s ease;
+    }
+
+    .ntt-bg-layer[data-theme="ntt-komodo"] {
+      background: linear-gradient(180deg, #FFF5EC 0%, #FCE6D6 58%, #F6D2BC 100%);
+    }
+    .ntt-bg-layer[data-theme="ntt-kelimutu"] {
+      background: linear-gradient(180deg, #EFFBF6 0%, #E1F5EC 58%, #CCEADF 100%);
+    }
+    .ntt-bg-layer[data-theme="ntt-malam-waerebo"] {
+      background: linear-gradient(180deg, #27325C 0%, #586591 28%, #E6EAF5 64%, #DCE3F2 100%);
+    }
+    .ntt-bg-layer[data-theme="ntt-tenun-laut"] {
+      background: linear-gradient(180deg, #EFF8FD 0%, #E0F1FA 58%, #CDE6F5 100%);
+    }
+
+    .ntt-scene {
+      display: none;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .ntt-bg-layer[data-theme="ntt-sabana"] .ntt-scene-sabana,
+    .ntt-bg-layer[data-theme="ntt-komodo"] .ntt-scene-komodo,
+    .ntt-bg-layer[data-theme="ntt-kelimutu"] .ntt-scene-kelimutu,
+    .ntt-bg-layer[data-theme="ntt-malam-waerebo"] .ntt-scene-waerebo,
+    .ntt-bg-layer[data-theme="ntt-tenun-laut"] .ntt-scene-tenunlaut {
+      display: block;
     }
 
     .ntt-bg-base {
@@ -244,8 +273,155 @@
       100% { transform: translate3d(-18px, -46px, 0) scale(1.08); opacity: 0; }
     }
 
+    /* Animasi Tema 2-5 (Labuan Bajo, Kelimutu, Wae Rebo Malam, Tenun Laut) */
+    .ntt-sun-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: sunPulse 6s ease-in-out infinite;
+    }
+    .ntt-phinisi {
+      position: absolute;
+      bottom: clamp(32px, 6.5vh, 66px);
+      width: clamp(130px, 16vw, 220px);
+      height: auto;
+      animation: sailAcross 44s linear infinite;
+      animation-delay: -12s;
+      will-change: transform;
+    }
+    .ntt-wave-track {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 200%;
+      height: clamp(78px, 12vh, 125px);
+      animation: waveSway 18s linear infinite;
+      will-change: transform;
+    }
+    .ntt-wave-track-slow {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 200%;
+      height: clamp(92px, 14vh, 145px);
+      opacity: 0.72;
+      animation: waveSwayReverse 26s linear infinite;
+      will-change: transform;
+    }
+    .ntt-mist-1 {
+      position: absolute;
+      bottom: clamp(58px, 10vh, 110px);
+      width: clamp(240px, 34vw, 440px);
+      opacity: 0.65;
+      animation: mistDrift 34s ease-in-out infinite alternate;
+    }
+    .ntt-mist-2 {
+      position: absolute;
+      bottom: clamp(36px, 7vh, 80px);
+      right: 4%;
+      width: clamp(220px, 30vw, 400px);
+      opacity: 0.52;
+      animation: mistDriftReverse 40s ease-in-out infinite alternate;
+    }
+    .ntt-crater-glow {
+      animation: lakeShimmer 4.5s ease-in-out infinite alternate;
+    }
+    .ntt-star {
+      animation: starTwinkle 2.8s ease-in-out infinite alternate;
+    }
+    .ntt-star-d1 { animation-delay: 0.6s; }
+    .ntt-star-d2 { animation-delay: 1.3s; }
+    .ntt-star-d3 { animation-delay: 2.1s; }
+    .ntt-firefly {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #FEF08A 0%, #F59E0B 55%, rgba(245,158,11,0) 100%);
+      box-shadow: 0 0 12px 3px rgba(253, 224, 71, 0.75);
+      animation: fireflyFloat 8s ease-in-out infinite;
+    }
+    .ntt-ff-1 { bottom: 16%; left: 12%; animation-delay: 0s; }
+    .ntt-ff-2 { bottom: 24%; left: 26%; animation-delay: -2.2s; animation-duration: 9.5s; }
+    .ntt-ff-3 { bottom: 18%; right: 20%; animation-delay: -4.1s; animation-duration: 7.5s; }
+    .ntt-ff-4 { bottom: 28%; right: 10%; animation-delay: -1.4s; animation-duration: 10.5s; }
+    .ntt-ff-5 { bottom: 12%; left: 48%; animation-delay: -5.3s; animation-duration: 8.8s; }
+    .ntt-lantern-glow {
+      animation: lanternFlicker 3.2s ease-in-out infinite alternate;
+    }
+    .ntt-perahu-sawu {
+      position: absolute;
+      bottom: clamp(46px, 8vh, 88px);
+      right: clamp(24px, 8vw, 120px);
+      width: clamp(120px, 14vw, 185px);
+      animation: boatBob 4.5s ease-in-out infinite;
+    }
+    .ntt-dolphin {
+      position: absolute;
+      bottom: clamp(44px, 7vh, 80px);
+      left: 16%;
+      width: clamp(68px, 8vw, 105px);
+      animation: dolphinArc 7.5s ease-in-out infinite;
+    }
+
+    @keyframes sunPulse {
+      0%, 100% { transform: scale(1); opacity: 0.88; }
+      50% { transform: scale(1.09); opacity: 1; }
+    }
+    @keyframes sailAcross {
+      0% { transform: translate3d(-240px, 2px, 0) rotate(-1deg); }
+      25% { transform: translate3d(26vw, -3px, 0) rotate(1.2deg); }
+      50% { transform: translate3d(54vw, 2px, 0) rotate(-1deg); }
+      75% { transform: translate3d(82vw, -3px, 0) rotate(1deg); }
+      100% { transform: translate3d(calc(100vw + 240px), 1px, 0) rotate(-0.8deg); }
+    }
+    @keyframes waveSway {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-50%, 0, 0); }
+    }
+    @keyframes waveSwayReverse {
+      0% { transform: translate3d(-50%, 0, 0); }
+      100% { transform: translate3d(0, 0, 0); }
+    }
+    @keyframes mistDrift {
+      0% { transform: translate3d(-24px, 0, 0); }
+      100% { transform: translate3d(44px, -8px, 0); }
+    }
+    @keyframes mistDriftReverse {
+      0% { transform: translate3d(30px, 0, 0); }
+      100% { transform: translate3d(-36px, -6px, 0); }
+    }
+    @keyframes lakeShimmer {
+      0% { opacity: 0.72; transform: scaleX(0.98); }
+      100% { opacity: 1; transform: scaleX(1.03); }
+    }
+    @keyframes starTwinkle {
+      0% { opacity: 0.3; transform: scale(0.8); }
+      100% { opacity: 1; transform: scale(1.18); }
+    }
+    @keyframes fireflyFloat {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.35; }
+      35% { transform: translate3d(18px, -28px, 0) scale(1.2); opacity: 0.95; }
+      70% { transform: translate3d(-14px, -42px, 0) scale(1); opacity: 0.65; }
+    }
+    @keyframes lanternFlicker {
+      0% { opacity: 0.72; }
+      100% { opacity: 1; }
+    }
+    @keyframes boatBob {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-6px) rotate(1.5deg); }
+    }
+    @keyframes dolphinArc {
+      0%, 100% { transform: translate3d(0, 26px, 0) rotate(-18deg); opacity: 0; }
+      25% { opacity: 0.9; }
+      50% { transform: translate3d(38px, -18px, 0) rotate(6deg); opacity: 0.95; }
+      80% { transform: translate3d(74px, 24px, 0) rotate(24deg); opacity: 0; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .ntt-cloud, .ntt-bird, .ntt-bird-wings, .ntt-bg-sasando, .sasando-str, .sasando-note,
+      .ntt-sun-pulse, .ntt-phinisi, .ntt-wave-track, .ntt-wave-track-slow, .ntt-mist-1, .ntt-mist-2,
+      .ntt-crater-glow, .ntt-star, .ntt-firefly, .ntt-lantern-glow, .ntt-perahu-sawu, .ntt-dolphin,
       .card-interactive, #publicFormPane .card, .metric-card, .chart-card, .chart-bar-rect, .chart-donut-svg, .form-timer-banner {
         animation: none !important;
       }
@@ -708,10 +884,283 @@
       box-shadow: var(--shadow-sm);
     }
 
-    /* Halaman Login Admin Terpisah */
+    /* Halaman Login Admin Terpisah (Sesuai Desain Kartu Hangat BAN-PDM) */
     .admin-login-wrap {
-      max-width: 440px;
-      margin: 42px auto 24px;
+      max-width: 470px;
+      margin: 34px auto 28px;
+    }
+
+    .login-card-clean {
+      background: #FFFDF7;
+      border: 1.5px solid #E5CBA1;
+      border-top: 4px solid #D97724;
+      border-radius: 22px;
+      box-shadow: 0 20px 44px rgba(62, 39, 35, 0.14);
+      padding: 28px 28px 26px;
+    }
+
+    .login-card-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .login-logo-box {
+      width: 58px;
+      height: 58px;
+      flex-shrink: 0;
+      border-radius: 13px;
+      border: 1px solid #EAE0CF;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      box-shadow: 0 2px 8px rgba(62, 39, 35, 0.06);
+      overflow: hidden;
+    }
+
+    .login-logo-box img,
+    .login-logo-box svg {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .login-kicker {
+      font-size: 12px;
+      font-weight: 800;
+      color: #C2531E;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 2px;
+    }
+
+    .login-heading {
+      font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      color: #24140D;
+      line-height: 1.15;
+    }
+
+    .login-subtitle {
+      font-size: 14.5px;
+      color: #4A382E;
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+
+    .input-icon-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon-wrap .input-control {
+      height: 48px;
+      border-radius: 11px;
+      border: 1.5px solid #D9CBB6;
+      background: #FFFFFF;
+      font-size: 14.5px;
+      color: #2C1B12;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .input-icon-wrap .input-control:focus {
+      border-color: #D97724;
+      box-shadow: 0 0 0 3px rgba(217, 119, 36, 0.16);
+      outline: none;
+    }
+
+    .input-icon-wrap.icon-left .input-control {
+      padding-left: 42px;
+    }
+
+    .input-icon-wrap.icon-right .input-control {
+      padding-right: 44px;
+    }
+
+    .input-inline-svg {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      color: #DC6B23;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .input-icon-wrap.icon-left .input-inline-svg {
+      left: 14px;
+    }
+
+    .input-inline-btn {
+      position: absolute;
+      right: 10px;
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      color: #DC6B23;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .input-inline-btn:hover {
+      background: #FFF3E0;
+    }
+
+    .btn-login-gradient {
+      width: 100%;
+      height: 48px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(90deg, #CB5521 0%, #EF8F2E 100%);
+      color: #FFFFFF;
+      font-size: 15.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(203, 85, 33, 0.28);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+
+    .btn-login-gradient:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 9px 20px rgba(203, 85, 33, 0.34);
+      filter: brightness(1.03);
+    }
+
+    .btn-login-gradient:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-login-back {
+      width: 100%;
+      height: 46px;
+      border-radius: 12px;
+      border: 1.5px solid #D8CBB8;
+      background: #FFFFFF;
+      color: #5C2B14;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .btn-login-back:hover {
+      background: #FAF3E5;
+      border-color: #C45B28;
+    }
+
+    .login-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: #8A6F60;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .login-divider::before,
+    .login-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: #E8D7BC;
+    }
+
+    .btn-google-fallback {
+      width: 100%;
+      height: 44px;
+      border-radius: 11px;
+      border: 1.5px solid #D8CBB8;
+      background: #FFFFFF;
+      color: #2C1B12;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .btn-google-fallback:hover {
+      background: #F8FAFC;
+      border-color: #94A3B8;
+    }
+
+    /* Pemilih 5 Tema Budaya NTT di Pengaturan Admin */
+    .theme-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .theme-option-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      background: #FFFFFF;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      position: relative;
+    }
+
+    .theme-option-card:hover {
+      border-color: var(--ntt-terracotta);
+      transform: translateY(-2px);
+    }
+
+    .theme-option-card.active {
+      border-color: #C45B28;
+      background: #FFF9F0;
+      box-shadow: 0 0 0 2px rgba(196, 91, 40, 0.22);
+    }
+
+    .theme-swatch {
+      height: 42px;
+      border-radius: 8px;
+      margin-bottom: 7px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+
+    .theme-option-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+
+    .theme-option-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+
+    @media (max-width: 520px) {
+      .login-card-clean {
+        padding: 22px 18px 20px;
+      }
+      .login-heading {
+        font-size: 21px;
+      }
     }
 
     /* Dashboard Charts Grid */
@@ -1502,8 +1951,10 @@
 </head>
 <body data-initial-form="<?= initialFormIdJson ?>" data-webapp-url="<?= webAppUrlJson ?>">
 
-  <!-- Background Vektor Cultural NTT (Anchored Full-Screen Desktop & HP) -->
-  <div class="ntt-bg-layer" aria-hidden="true">
+  <!-- Background Vektor Cultural NTT (5 Tema Budaya NTT Beranimasi) -->
+  <div class="ntt-bg-layer" id="nttBgLayer" data-theme="ntt-sabana" aria-hidden="true">
+    <!-- TEMA 1: SABANA & TENUN TIMOR-SUMBA (DEFAULT) -->
+    <div class="ntt-scene ntt-scene-sabana">
     <!-- 1. Dasar Krem Sabana + Tekstur Tenun Ikat -->
     <svg class="ntt-bg-base" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -1670,6 +2121,187 @@
         <circle cx="0" cy="0" r="4.5" fill="#F59E0B"/>
       </g>
     </svg>
+    </div>
+
+    <!-- TEMA 2: SENJA LABUAN BAJO & PULAU KOMODO -->
+    <div class="ntt-scene ntt-scene-komodo">
+      <svg class="ntt-bg-base" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <circle class="ntt-sun-pulse" cx="930" cy="245" r="76" fill="#F59E0B" fill-opacity="0.22"/>
+        <circle class="ntt-sun-pulse" cx="930" cy="245" r="52" fill="#EA580C" fill-opacity="0.26"/>
+      </svg>
+      <svg class="ntt-bg-top-wave" viewBox="0 0 1440 240" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="komodoTopGrad" x1="0%" y1="0%" x2="100%" y2="30%">
+            <stop offset="0%" stop-color="#7C2D12"/>
+            <stop offset="52%" stop-color="#C2410C"/>
+            <stop offset="100%" stop-color="#F59E0B"/>
+          </linearGradient>
+        </defs>
+        <path d="M0,0 L1350,0 C1060,96 680,180 0,214 Z" fill="url(#komodoTopGrad)" opacity="0.92"/>
+        <path d="M0,214 C680,180 1060,96 1350,0 L1390,0 C1100,108 705,196 0,228 Z" fill="#FDE68A" opacity="0.88"/>
+      </svg>
+      <!-- Burung Laut Senja -->
+      <svg class="ntt-bird ntt-bird-1" viewBox="0 0 60 32" xmlns="http://www.w3.org/2000/svg">
+        <g class="ntt-bird-wings" fill="none" stroke="#9A3412" stroke-width="2.5" stroke-linecap="round"><path d="M4,18 Q17,4 30,17 Q43,4 56,18"/></g>
+      </svg>
+      <svg class="ntt-bird ntt-bird-2" viewBox="0 0 60 32" xmlns="http://www.w3.org/2000/svg">
+        <g class="ntt-bird-wings" fill="none" stroke="#B45309" stroke-width="2.3" stroke-linecap="round"><path d="M5,18 Q18,5 30,17 Q42,5 55,18"/></g>
+      </svg>
+      <!-- Gugus Bukit Pulau Padar & Komodo -->
+      <svg class="ntt-bg-bottom-hills" viewBox="0 0 1440 185" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,120 Q160,30 330,96 Q470,55 620,122 L0,185 Z" fill="#9A3412" fill-opacity="0.34"/>
+        <path d="M780,126 Q980,35 1170,98 Q1310,48 1440,105 L1440,185 L780,185 Z" fill="#7C2D12" fill-opacity="0.30"/>
+      </svg>
+      <!-- Perahu Layar Phinisi Berlayar -->
+      <svg class="ntt-phinisi" viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg">
+        <g fill="#6D2812" stroke="#451A03" stroke-width="1.4" stroke-linejoin="round">
+          <path d="M24,106 L192,106 L172,126 L44,126 Z" fill="#78350F"/>
+          <line x1="78" y1="22" x2="78" y2="106" stroke="#451A03" stroke-width="3"/>
+          <line x1="134" y1="12" x2="134" y2="106" stroke="#451A03" stroke-width="3.2"/>
+          <path d="M78,24 L126,96 L78,96 Z" fill="#FEF3C7" fill-opacity="0.92"/>
+          <path d="M134,14 L182,92 L134,92 Z" fill="#FDE68A" fill-opacity="0.94"/>
+          <path d="M30,100 L74,42 L74,98 Z" fill="#FDBA74" fill-opacity="0.88"/>
+        </g>
+      </svg>
+      <!-- Ombak Laut Labuan Bajo Beranimasi -->
+      <svg class="ntt-wave-track-slow" viewBox="0 0 2880 140" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,65 Q180,32 360,65 T720,65 T1080,65 T1440,65 T1800,65 T2160,65 T2520,65 T2880,65 L2880,140 L0,140 Z" fill="#0F766E" fill-opacity="0.34"/>
+      </svg>
+      <svg class="ntt-wave-track" viewBox="0 0 2880 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,58 Q180,82 360,58 T720,58 T1080,58 T1440,58 T1800,58 T2160,58 T2520,58 T2880,58 L2880,120 L0,120 Z" fill="#0D9488" fill-opacity="0.38"/>
+      </svg>
+    </div>
+
+    <!-- TEMA 3: DANAU TIGA WARNA KELIMUTU FLORES -->
+    <div class="ntt-scene ntt-scene-kelimutu">
+      <svg class="ntt-bg-top-wave" viewBox="0 0 1440 240" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="kelimutuTopGrad" x1="0%" y1="0%" x2="100%" y2="30%">
+            <stop offset="0%" stop-color="#065F46"/>
+            <stop offset="55%" stop-color="#0D9488"/>
+            <stop offset="100%" stop-color="#14B8A6"/>
+          </linearGradient>
+        </defs>
+        <path d="M0,0 L1320,0 C1050,92 690,180 0,214 Z" fill="url(#kelimutuTopGrad)" opacity="0.9"/>
+        <path d="M0,214 C690,180 1050,92 1320,0 L1360,0 C1085,104 715,194 0,228 Z" fill="#A7F3D0" opacity="0.85"/>
+      </svg>
+      <svg class="ntt-cloud ntt-cloud-1" viewBox="0 0 220 80" xmlns="http://www.w3.org/2000/svg">
+        <path d="M36,62 C18,62 10,50 16,38 C20,28 32,24 44,28 C52,12 74,6 92,16 C106,6 134,8 144,24 C162,20 184,30 186,46 C198,48 206,56 198,62 Z" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.2" stroke-opacity="0.6"/>
+      </svg>
+      <svg class="ntt-bird ntt-bird-1" viewBox="0 0 60 32" xmlns="http://www.w3.org/2000/svg">
+        <g class="ntt-bird-wings" fill="none" stroke="#065F46" stroke-width="2.5" stroke-linecap="round"><path d="M4,18 Q17,4 30,17 Q43,4 56,18"/></g>
+      </svg>
+      <svg class="ntt-bird ntt-bird-3" viewBox="0 0 60 32" xmlns="http://www.w3.org/2000/svg">
+        <g class="ntt-bird-wings" fill="none" stroke="#0F766E" stroke-width="2.3" stroke-linecap="round"><path d="M6,18 Q18,6 30,17 Q42,6 54,18"/></g>
+      </svg>
+      <!-- Puncak Kawah & Tiga Warna Danau Kelimutu -->
+      <svg class="ntt-bg-bottom-hills" viewBox="0 0 1440 190" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,130 L240,55 L460,115 L720,40 L980,118 L1220,58 L1440,126 L1440,190 L0,190 Z" fill="#065F46" fill-opacity="0.28"/>
+        <ellipse class="ntt-crater-glow" cx="255" cy="142" rx="135" ry="22" fill="#0EA5E9" fill-opacity="0.42"/>
+        <ellipse class="ntt-crater-glow" cx="725" cy="138" rx="150" ry="24" fill="#10B981" fill-opacity="0.45"/>
+        <ellipse class="ntt-crater-glow" cx="1185" cy="144" rx="135" ry="22" fill="#134E4A" fill-opacity="0.38"/>
+        <path d="M0,152 Q360,122 720,154 T1440,148 L1440,190 L0,190 Z" fill="#047857" fill-opacity="0.28"/>
+      </svg>
+      <!-- Kabut Pegunungan Bergerak -->
+      <svg class="ntt-mist-1" viewBox="0 0 360 70" xmlns="http://www.w3.org/2000/svg">
+        <path d="M20,45 Q90,15 170,38 T330,36 Q350,48 320,56 L30,56 Q10,54 20,45 Z" fill="#FFFFFF" fill-opacity="0.58"/>
+      </svg>
+      <svg class="ntt-mist-2" viewBox="0 0 360 70" xmlns="http://www.w3.org/2000/svg">
+        <path d="M24,46 Q110,18 190,42 T338,38 Q352,50 324,58 L32,58 Z" fill="#ECFDF5" fill-opacity="0.56"/>
+      </svg>
+    </div>
+
+    <!-- TEMA 4: MALAM BERBINTANG DESA ADAT WAE REBO -->
+    <div class="ntt-scene ntt-scene-waerebo">
+      <!-- Bintang Berkelip & Bulan Sabit -->
+      <svg class="ntt-bg-base" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <path d="M1045,86 A44,44 0 1,0 1094,142 A35,35 0 1,1 1045,86 Z" fill="#FEF08A" fill-opacity="0.92"/>
+        <circle class="ntt-star" cx="180" cy="95" r="2.6" fill="#FEF9C3"/>
+        <circle class="ntt-star ntt-star-d1" cx="320" cy="64" r="3" fill="#FDE68A"/>
+        <circle class="ntt-star ntt-star-d2" cx="490" cy="112" r="2.2" fill="#FEF9C3"/>
+        <circle class="ntt-star ntt-star-d3" cx="655" cy="72" r="2.8" fill="#FDE68A"/>
+        <circle class="ntt-star ntt-star-d1" cx="810" cy="108" r="2.4" fill="#FEF9C3"/>
+        <circle class="ntt-star ntt-star-d2" cx="930" cy="58" r="3.1" fill="#FDE68A"/>
+        <circle class="ntt-star ntt-star-d3" cx="1125" cy="155" r="2.3" fill="#FEF9C3"/>
+      </svg>
+      <svg class="ntt-bg-top-wave" viewBox="0 0 1440 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,0 L1280,0 C990,74 610,138 0,164 Z" fill="#1E293B" fill-opacity="0.58"/>
+        <path d="M0,164 C610,138 990,74 1280,0 L1320,0 C1020,86 635,152 0,178 Z" fill="#F59E0B" fill-opacity="0.55"/>
+      </svg>
+      <!-- Gunung & Rumah Kerucut Wae Rebo Bercahaya Lentera -->
+      <svg class="ntt-bg-bottom-hills" viewBox="0 0 1440 175" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,80 Q320,18 680,82 T1440,68 L1440,175 L0,175 Z" fill="#1E2B4D" fill-opacity="0.52"/>
+      </svg>
+      <svg class="ntt-bg-mbaru" viewBox="0 0 330 165" xmlns="http://www.w3.org/2000/svg">
+        <g>
+          <polygon points="82,8 14,132 150,132" fill="#1E293B"/>
+          <rect x="26" y="132" width="112" height="28" rx="3" fill="#0F172A"/>
+          <rect class="ntt-lantern-glow" x="70" y="137" width="22" height="16" rx="3" fill="#FBBF24"/>
+          <polygon points="205,42 158,136 252,136" fill="#273654"/>
+          <rect x="166" y="136" width="78" height="22" rx="3" fill="#1E293B"/>
+          <rect class="ntt-lantern-glow" x="197" y="140" width="16" height="12" rx="2" fill="#FDE047"/>
+          <polygon points="292,70 258,142 326,142" fill="#334155"/>
+          <rect x="265" y="142" width="54" height="16" rx="2" fill="#1E293B"/>
+        </g>
+      </svg>
+      <!-- Kunang-kunang Emas Mengapung -->
+      <span class="ntt-firefly ntt-ff-1"></span>
+      <span class="ntt-firefly ntt-ff-2"></span>
+      <span class="ntt-firefly ntt-ff-3"></span>
+      <span class="ntt-firefly ntt-ff-4"></span>
+      <span class="ntt-firefly ntt-ff-5"></span>
+    </div>
+
+    <!-- TEMA 5: TENUN IKAT MAUMERE & LAUT SAWU -->
+    <div class="ntt-scene ntt-scene-tenunlaut">
+      <svg class="ntt-bg-base" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="maumerePattern" width="80" height="80" patternUnits="userSpaceOnUse">
+            <g fill="none" stroke-width="1.3">
+              <path d="M40 6 L74 40 L40 74 L6 40 Z" stroke="#1D4ED8" stroke-opacity="0.11"/>
+              <path d="M40 20 L60 40 L40 60 L20 40 Z" stroke="#0284C7" stroke-opacity="0.12"/>
+              <circle cx="40" cy="40" r="2.4" fill="#D97706" fill-opacity="0.18"/>
+            </g>
+          </pattern>
+        </defs>
+        <rect width="1200" height="800" fill="url(#maumerePattern)"/>
+      </svg>
+      <svg class="ntt-bg-top-wave" viewBox="0 0 1440 240" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="sawuTopGrad" x1="0%" y1="0%" x2="100%" y2="30%">
+            <stop offset="0%" stop-color="#1E3A8A"/>
+            <stop offset="55%" stop-color="#0284C7"/>
+            <stop offset="100%" stop-color="#0EA5E9"/>
+          </linearGradient>
+        </defs>
+        <path d="M0,0 L1340,0 C1050,94 690,182 0,214 Z" fill="url(#sawuTopGrad)" opacity="0.93"/>
+        <path d="M0,214 C690,182 1050,94 1340,0 L1382,0 C1090,104 715,196 0,228 Z" fill="#FACC15" opacity="0.88"/>
+      </svg>
+      <!-- Burung Camar Laut Sawu -->
+      <svg class="ntt-bird ntt-bird-1" viewBox="0 0 60 32" xmlns="http://www.w3.org/2000/svg">
+        <g class="ntt-bird-wings" fill="none" stroke="#1E40AF" stroke-width="2.5" stroke-linecap="round"><path d="M4,18 Q17,4 30,17 Q43,4 56,18"/></g>
+      </svg>
+      <svg class="ntt-bird ntt-bird-2" viewBox="0 0 60 32" xmlns="http://www.w3.org/2000/svg">
+        <g class="ntt-bird-wings" fill="none" stroke="#0369A1" stroke-width="2.3" stroke-linecap="round"><path d="M5,18 Q18,5 30,17 Q42,5 55,18"/></g>
+      </svg>
+      <!-- Lumba-lumba & Perahu Tradisional Nelayan Sawu -->
+      <svg class="ntt-dolphin" viewBox="0 0 100 60" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12,44 C26,18 56,14 78,34 C84,39 88,40 94,38 C86,44 76,46 68,42 C54,34 38,34 22,46 Z" fill="#0369A1" fill-opacity="0.72"/>
+      </svg>
+      <svg class="ntt-perahu-sawu" viewBox="0 0 180 120" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22,84 L158,84 L138,104 L42,104 Z" fill="#92400E"/>
+        <line x1="90" y1="18" x2="90" y2="84" stroke="#451A03" stroke-width="3"/>
+        <path d="M90,22 L144,78 L90,78 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.4"/>
+        <path d="M42,78 L86,34 L86,78 Z" fill="#FDE68A"/>
+      </svg>
+      <!-- Ombak Laut Sawu -->
+      <svg class="ntt-wave-track-slow" viewBox="0 0 2880 140" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,62 Q180,28 360,62 T720,62 T1080,62 T1440,62 T1800,62 T2160,62 T2520,62 T2880,62 L2880,140 L0,140 Z" fill="#0284C7" fill-opacity="0.30"/>
+      </svg>
+      <svg class="ntt-wave-track" viewBox="0 0 2880 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,56 Q180,82 360,56 T720,56 T1080,56 T1440,56 T1800,56 T2160,56 T2520,56 T2880,56 L2880,120 L0,120 Z" fill="#1D4ED8" fill-opacity="0.28"/>
+      </svg>
+    </div>
   </div>
 
   <!-- Sticky Navigation Bar -->
@@ -1807,40 +2439,66 @@
       </div>
     </section>
 
-    <!-- ADMIN LOGIN VIEW (Halaman Terpisah & Clean) -->
+    <!-- ADMIN LOGIN VIEW (Halaman Terpisah & Clean Sesuai Mockup BAN-PDM) -->
     <section id="adminLoginView" class="hidden">
       <div class="admin-login-wrap">
-        <div class="card">
-          <div class="form-banner-top"></div>
-          <div class="card-body">
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
-              <div class="brand-logo-wrap" id="loginLogoContainer"></div>
-              <div>
-                <div style="font-size:11.5px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:0.06em;">Akses Terbatas</div>
-                <h1 class="modal-title" id="authModalTitle" style="font-size:20px;">Masuk Panel Admin</h1>
-              </div>
+        <div class="login-card-clean">
+          <div class="login-card-header">
+            <div class="login-logo-box" id="loginLogoContainer"></div>
+            <div>
+              <div class="login-kicker">AKSES TERBATAS</div>
+              <h1 class="login-heading" id="authModalTitle">Masuk Panel Admin</h1>
             </div>
-            <p id="authModalDesc" class="page-desc" style="margin-bottom:18px;"></p>
+          </div>
+          <p id="authModalDesc" class="login-subtitle">Masukkan Username dan PIN Admin untuk mengelola formulir dan melihat rekap data.</p>
 
-            <form id="authModalForm" novalidate>
-              <div class="field-group">
-                <label class="field-label" for="authUsernameInput">Username Admin</label>
+          <form id="authModalForm" novalidate>
+            <div class="field-group">
+              <label class="field-label" for="authUsernameInput">Username Admin</label>
+              <div class="input-icon-wrap icon-left">
+                <span class="input-inline-svg" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor" width="19" height="19"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.42 0-8 2.24-8 5v1a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1c0-2.76-3.58-5-8-5z"/></svg>
+                </span>
                 <input type="text" class="input-control" id="authUsernameInput" required placeholder="Masukkan username..." autocomplete="username">
               </div>
-              <div class="field-group">
-                <label class="field-label" for="authPinInput">PIN Admin</label>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="authPinInput">PIN Admin</label>
+              <div class="input-icon-wrap icon-right">
                 <input type="password" class="input-control" id="authPinInput" required placeholder="Masukkan PIN Admin..." autocomplete="current-password">
+                <button type="button" class="input-inline-btn" id="btnToggleAuthPin" title="Tampilkan / Sembunyikan PIN" aria-label="Tampilkan atau sembunyikan PIN">
+                  <svg viewBox="0 0 24 24" fill="currentColor" width="19" height="19"><path d="M12.65 10A6 6 0 1 0 7 18a5.96 5.96 0 0 0 5.65-4H17v3h3v-3h2v-4h-9.35zM7 14a2 2 0 1 1 2-2 2 2 0 0 1-2 2z"/></svg>
+                </button>
               </div>
-              <div class="field-group hidden" id="authPinConfirmGroup">
-                <label class="field-label" for="authPinConfirmInput">Konfirmasi PIN Admin</label>
+            </div>
+            <div class="field-group hidden" id="authPinConfirmGroup">
+              <label class="field-label" for="authPinConfirmInput">Konfirmasi PIN Admin</label>
+              <div class="input-icon-wrap icon-right">
                 <input type="password" class="input-control" id="authPinConfirmInput" placeholder="Ulangi PIN Admin..." autocomplete="new-password">
               </div>
-              <div style="display:flex; flex-direction:column; gap:8px; margin-top:18px;">
-                <button type="submit" class="btn btn-primary" id="btnAuthSubmit" style="width:100%;">Masuk Panel Admin</button>
-                <button type="button" class="btn btn-secondary" id="btnCancelAdminLogin" style="width:100%;">Kembali ke Portal Formulir</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:10px; margin-top:20px;">
+              <button type="submit" class="btn-login-gradient" id="btnAuthSubmit">Masuk</button>
+
+              <div id="googleLoginSection">
+                <div class="login-divider">atau</div>
+                <div id="gSiButtonWrap" style="display:flex; justify-content:center; width:100%;"></div>
+                <button type="button" class="btn-google-fallback hidden" id="btnGoogleLoginFallback">
+                  <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
+                    <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.1 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
+                    <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+                    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+                    <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.2 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>
+                  </svg>
+                  <span>Masuk dengan Akun Google</span>
+                </button>
+                <p id="googleLoginNotice" class="hidden" style="font-size:12px; color:var(--text-muted); text-align:center; margin-top:6px;"></p>
               </div>
-            </form>
-          </div>
+
+              <button type="button" class="btn-login-back" id="btnCancelAdminLogin">Kembali ke Portal Formulir</button>
+            </div>
+          </form>
         </div>
       </div>
     </section>
@@ -1983,13 +2641,13 @@
         <div class="pagination-bar" id="rekapPagination"></div>
       </div>
 
-      <!-- TAB 3: PENGATURAN LOGO & PIN -->
+      <!-- TAB 3: PENGATURAN LOGO, TEMA NTT, LOGIN GOOGLE & PIN -->
       <div id="adminTabSettings" class="hidden">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
-          <!-- Pengaturan Instansi & Logo -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:16px;">
+          <!-- Pengaturan Instansi, Tema NTT, Logo & Login Google -->
           <div class="card">
             <div class="card-body">
-              <h2 class="modal-title" style="margin-bottom:14px;">Identitas &amp; Logo BAN PDM</h2>
+              <h2 class="modal-title" style="margin-bottom:14px;">Identitas, Tema NTT &amp; Login Google</h2>
               <form id="settingsForm" novalidate>
                 <div class="field-group">
                   <label class="field-label" for="settingNamaInstansi">Nama Lembaga / Instansi</label>
@@ -1999,6 +2657,13 @@
                   <label class="field-label" for="settingSubjudul">Subjudul Portal</label>
                   <input type="text" class="input-control" id="settingSubjudul" maxlength="160">
                 </div>
+
+                <div class="field-group">
+                  <label class="field-label">Tema Latar Belakang Budaya NTT (Beranimasi)</label>
+                  <input type="hidden" id="settingTemaAktif" value="ntt-sabana">
+                  <div class="theme-picker-grid" id="themePickerGrid"></div>
+                </div>
+
                 <div class="field-group">
                   <label class="field-label">Pratinjau Logo Saat Ini</label>
                   <div style="display:flex; align-items:center; gap:14px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--bg-subtle);">
@@ -2016,6 +2681,18 @@
                   <label class="field-label" for="settingLogoUrl">Atau Tempel URL Logo HTTPS (Opsional)</label>
                   <input type="url" class="input-control" id="settingLogoUrl" placeholder="https://...">
                 </div>
+
+                <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+                <h3 style="font-size:14px; font-weight:700; color:var(--text-main); margin-bottom:10px;">Konfigurasi Login Akun Google (Opsional)</h3>
+                <div class="field-group">
+                  <label class="field-label" for="settingGoogleClientId">Google OAuth Client ID</label>
+                  <input type="text" class="input-control" id="settingGoogleClientId" maxlength="180" placeholder="Contoh: 1234567890-xxxx.apps.googleusercontent.com">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="settingAdminGoogleEmails">Email Akun Google Admin Diizinkan</label>
+                  <input type="text" class="input-control" id="settingAdminGoogleEmails" maxlength="320" placeholder="Pisahkan dengan koma, misal: adhy@gmail.com, admin@gmail.com">
+                </div>
+
                 <button type="submit" class="btn btn-primary" id="btnSaveSettings">Simpan Pengaturan</button>
               </form>
             </div>
@@ -2221,6 +2898,7 @@
         adminTab: 'forms',
         adminToken: sessionStorage.getItem('banpdm_admin_token') || '',
         adminUsername: '',
+        adminGoogleEmails: '',
         isPinConfigured: true,
         isUsernameConfigured: true,
         selectedPublicForm: null,
@@ -2238,12 +2916,47 @@
         rekapQuery: { formId: '', search: '', dateFrom: '', dateTo: '', limit: 15, offset: 0 }
       };
 
+      var NTT_THEMES = [
+        {
+          id: 'ntt-sabana',
+          name: 'Sabana & Tenun Timor-Sumba',
+          desc: 'Awan, burung terbang, Mbaru Niang & Sasando bergetar',
+          swatch: 'linear-gradient(135deg, #B94B1D 0%, #E5A93C 48%, #FAF0DD 100%)'
+        },
+        {
+          id: 'ntt-komodo',
+          name: 'Senja Labuan Bajo & Komodo',
+          desc: 'Perahu Phinisi berlayar, ombak berkilau & burung senja',
+          swatch: 'linear-gradient(135deg, #9A3412 0%, #F59E0B 52%, #0D9488 100%)'
+        },
+        {
+          id: 'ntt-kelimutu',
+          name: 'Danau Tiga Warna Kelimutu',
+          desc: 'Kabut gunung Flores bergeser & riak kawah tiga warna',
+          swatch: 'linear-gradient(135deg, #065F46 0%, #0EA5E9 55%, #10B981 100%)'
+        },
+        {
+          id: 'ntt-malam-waerebo',
+          name: 'Malam Berbintang Wae Rebo',
+          desc: 'Bintang berkelip, kunang-kunang emas & lentera adat',
+          swatch: 'linear-gradient(135deg, #1E293B 0%, #4338CA 52%, #FBBF24 100%)'
+        },
+        {
+          id: 'ntt-tenun-laut',
+          name: 'Tenun Ikat Maumere & Laut Sawu',
+          desc: 'Ombak biru Sawu, lumba-lumba, perahu & camar laut',
+          swatch: 'linear-gradient(135deg, #1E3A8A 0%, #0284C7 55%, #FACC15 100%)'
+        }
+      ];
+
       // Client-side In-Memory Cache untuk perpindahan menu instan (0 detik)
       var appCache = {
         settings: {
           namaInstansi: 'BAN PDM',
           subjudulInstansi: 'Portal Formulir & Daftar Hadir Digital',
-          logoData: ''
+          logoData: '',
+          temaAktif: 'ntt-sabana',
+          googleClientId: ''
         },
         publicForms: null,
         adminDashboard: null,
@@ -2350,6 +3063,19 @@
         }
       }
 
+      function applyThemeToUi(themeId) {
+        var bgLayer = document.getElementById('nttBgLayer');
+        if (!bgLayer) return;
+        var valid = false;
+        for (var i = 0; i < NTT_THEMES.length; i++) {
+          if (NTT_THEMES[i].id === themeId) {
+            valid = true;
+            break;
+          }
+        }
+        bgLayer.setAttribute('data-theme', valid ? themeId : 'ntt-sabana');
+      }
+
       function applySettingsToUi() {
         var s = appCache.settings || {};
         var title = s.namaInstansi || 'BAN PDM';
@@ -2361,6 +3087,7 @@
         renderLogoInto(document.getElementById('publicFormLogo'), s.logoData);
         renderLogoInto(document.getElementById('settingLogoPreview'), s.logoData);
         document.getElementById('publicFormInstansi').textContent = title;
+        applyThemeToUi(s.temaAktif || 'ntt-sabana');
       }
 
       function showToast(message, type) {
@@ -2967,9 +3694,143 @@
         }
       }
 
+      var gsiScriptLoading = false;
+      var gsiInitializedClientId = '';
+
+      function handleGoogleCredentialResponse(response) {
+        var idToken = response && response.credential ? String(response.credential) : '';
+        if (!idToken) {
+          showToast('Respon login Google tidak lengkap. Silakan coba lagi.', 'error');
+          return;
+        }
+        var noticeEl = document.getElementById('googleLoginNotice');
+        if (noticeEl) {
+          noticeEl.textContent = 'Memverifikasi akun Google Anda...';
+          noticeEl.classList.remove('hidden');
+        }
+        callGas(
+          'loginWithGoogleToken',
+          { idToken: idToken },
+          function (res) {
+            if (noticeEl) noticeEl.classList.add('hidden');
+            state.adminUsername = res.username || res.email || 'Admin';
+            state.adminToken = res.token;
+            sessionStorage.setItem('banpdm_admin_token', res.token);
+            switchView('admin');
+            loadAdminDashboard(true);
+            showToast('Berhasil masuk dengan Google (' + (res.email || state.adminUsername) + ')!', 'success');
+          },
+          function (err) {
+            if (noticeEl) {
+              noticeEl.textContent = (err && err.message) ? err.message : 'Verifikasi Google gagal.';
+              noticeEl.classList.remove('hidden');
+            }
+            showToast((err && err.message) ? err.message : 'Login Google ditolak.', 'error');
+          }
+        );
+      }
+
+      function renderGoogleButtonWithSdk(clientId) {
+        var wrap = document.getElementById('gSiButtonWrap');
+        var fallbackBtn = document.getElementById('btnGoogleLoginFallback');
+        var noticeEl = document.getElementById('googleLoginNotice');
+        if (!wrap || !window.google || !window.google.accounts || !window.google.accounts.id) return;
+
+        try {
+          if (gsiInitializedClientId !== clientId) {
+            window.google.accounts.id.initialize({
+              client_id: clientId,
+              callback: handleGoogleCredentialResponse
+            });
+            gsiInitializedClientId = clientId;
+          }
+          wrap.innerHTML = '';
+          var targetW = Math.min(390, Math.max(240, wrap.parentElement ? wrap.parentElement.clientWidth : 340));
+          window.google.accounts.id.renderButton(wrap, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            text: 'signin_with',
+            shape: 'rectangular',
+            width: targetW,
+            locale: 'id'
+          });
+          wrap.classList.remove('hidden');
+          if (fallbackBtn) fallbackBtn.classList.add('hidden');
+          if (noticeEl) noticeEl.classList.add('hidden');
+        } catch (err) {
+          if (fallbackBtn) fallbackBtn.classList.remove('hidden');
+        }
+      }
+
+      function renderGoogleLoginWidget() {
+        var section = document.getElementById('googleLoginSection');
+        var wrap = document.getElementById('gSiButtonWrap');
+        var fallbackBtn = document.getElementById('btnGoogleLoginFallback');
+        var noticeEl = document.getElementById('googleLoginNotice');
+        if (!section) return;
+
+        if (!state.isPinConfigured) {
+          section.classList.add('hidden');
+          return;
+        }
+        section.classList.remove('hidden');
+
+        var clientId = String((appCache.settings && appCache.settings.googleClientId) || '').trim();
+        if (hasGasBackend()) {
+          if (wrap) wrap.innerHTML = '';
+          if (fallbackBtn) fallbackBtn.classList.remove('hidden');
+          if (noticeEl) {
+            noticeEl.textContent = 'Login Google aktif penuh saat dibuka lewat domain formbanpdmntt.my.id atau portal-form-banpdm.vercel.app.';
+            noticeEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        if (!clientId) {
+          if (wrap) wrap.innerHTML = '';
+          if (fallbackBtn) fallbackBtn.classList.remove('hidden');
+          if (noticeEl) {
+            noticeEl.textContent = 'Atur Google OAuth Client ID di Pengaturan Admin untuk mengaktifkan login 1-klik Google.';
+            noticeEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        if (noticeEl) noticeEl.classList.add('hidden');
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+          renderGoogleButtonWithSdk(clientId);
+          return;
+        }
+
+        if (fallbackBtn) fallbackBtn.classList.remove('hidden');
+        if (!gsiScriptLoading) {
+          gsiScriptLoading = true;
+          var script = document.createElement('script');
+          script.src = 'https://accounts.google.com/gsi/client';
+          script.async = true;
+          script.defer = true;
+          script.onload = function () {
+            gsiScriptLoading = false;
+            var latestCid = String((appCache.settings && appCache.settings.googleClientId) || '').trim();
+            if (latestCid) renderGoogleButtonWithSdk(latestCid);
+          };
+          script.onerror = function () {
+            gsiScriptLoading = false;
+            if (noticeEl) {
+              noticeEl.textContent = 'Gagal memuat layanan Google Sign-In. Periksa koneksi internet Anda.';
+              noticeEl.classList.remove('hidden');
+            }
+          };
+          document.head.appendChild(script);
+        }
+      }
+
       function openAuthModal() {
         document.getElementById('authUsernameInput').value = '';
-        document.getElementById('authPinInput').value = '';
+        var pinEl = document.getElementById('authPinInput');
+        pinEl.value = '';
+        pinEl.type = 'password';
         document.getElementById('authPinConfirmInput').value = '';
 
         if (!state.isPinConfigured) {
@@ -2989,6 +3850,7 @@
           document.getElementById('btnAuthSubmit').textContent = 'Masuk';
         }
         switchView('adminLogin');
+        renderGoogleLoginWidget();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         setTimeout(function () {
           document.getElementById('authUsernameInput').focus();
@@ -3120,6 +3982,9 @@
             }
             if (res.adminUsername) {
               state.adminUsername = res.adminUsername;
+            }
+            if (res.hasOwnProperty('adminGoogleEmails')) {
+              state.adminGoogleEmails = res.adminGoogleEmails || '';
             }
             appCache.adminDashboard = res;
             renderAdminDashboard(res);
@@ -3922,11 +4787,44 @@
 
       var pendingLogoData = '';
 
+      function renderThemePicker(selectedThemeId) {
+        var grid = document.getElementById('themePickerGrid');
+        var hiddenInput = document.getElementById('settingTemaAktif');
+        if (!grid || !hiddenInput) return;
+        var currentId = selectedThemeId || 'ntt-sabana';
+        hiddenInput.value = currentId;
+
+        var html = '';
+        for (var i = 0; i < NTT_THEMES.length; i++) {
+          var th = NTT_THEMES[i];
+          var isAct = th.id === currentId;
+          html += '<button type="button" class="theme-option-card' + (isAct ? ' active' : '') + '" data-theme-pick="' + escHtml(th.id) + '">'
+            + '<div class="theme-swatch" style="background:' + escHtml(th.swatch) + ';"></div>'
+            + '<div class="theme-option-name">' + escHtml(th.name) + '</div>'
+            + '<div class="theme-option-desc">' + escHtml(th.desc) + '</div>'
+            + '</button>';
+        }
+        grid.innerHTML = html;
+
+        var btns = grid.querySelectorAll('[data-theme-pick]');
+        for (var b = 0; b < btns.length; b++) {
+          btns[b].addEventListener('click', function () {
+            var picked = this.getAttribute('data-theme-pick');
+            renderThemePicker(picked);
+            applyThemeToUi(picked);
+            showToast('Pratinjau tema diterapkan. Klik "Simpan Pengaturan" untuk menyimpan permanen.', 'success');
+          });
+        }
+      }
+
       function populateSettingsForm() {
         var s = appCache.settings || {};
         document.getElementById('settingNamaInstansi').value = s.namaInstansi || 'BAN PDM';
         document.getElementById('settingSubjudul').value = s.subjudulInstansi || '';
         document.getElementById('currentAdminUserLabel').textContent = state.adminUsername || '-';
+        renderThemePicker(s.temaAktif || 'ntt-sabana');
+        document.getElementById('settingGoogleClientId').value = s.googleClientId || '';
+        document.getElementById('settingAdminGoogleEmails').value = state.adminGoogleEmails || '';
         pendingLogoData = s.logoData || '';
         document.getElementById('settingLogoUrl').value = (pendingLogoData.indexOf('https://') === 0) ? pendingLogoData : '';
         renderLogoInto(document.getElementById('settingLogoPreview'), pendingLogoData);
@@ -3981,14 +4879,20 @@
             token: state.adminToken,
             namaInstansi: document.getElementById('settingNamaInstansi').value,
             subjudulInstansi: document.getElementById('settingSubjudul').value,
-            logoData: finalLogo
+            logoData: finalLogo,
+            temaAktif: document.getElementById('settingTemaAktif').value,
+            googleClientId: document.getElementById('settingGoogleClientId').value,
+            adminGoogleEmails: document.getElementById('settingAdminGoogleEmails').value
           },
           function (res) {
             setButtonBusy(btn, false, null, 'Simpan Pengaturan');
             appCache.settings = res.settings;
+            if (res.hasOwnProperty('adminGoogleEmails')) {
+              state.adminGoogleEmails = res.adminGoogleEmails || '';
+            }
             appCache.adminDashboard = null;
             applySettingsToUi();
-            showToast('Pengaturan & Logo BAN PDM berhasil disimpan!', 'success');
+            showToast('Pengaturan, Tema NTT & Konfigurasi Google berhasil disimpan!', 'success');
           },
           function (err) {
             setButtonBusy(btn, false, null, 'Simpan Pengaturan');
@@ -4316,6 +5220,23 @@
 
       document.getElementById('dynamicPublicForm').addEventListener('submit', handlePublicFormSubmit);
       document.getElementById('authModalForm').addEventListener('submit', handleAuthSubmit);
+      document.getElementById('btnToggleAuthPin').addEventListener('click', function () {
+        var pinInput = document.getElementById('authPinInput');
+        if (!pinInput) return;
+        pinInput.type = (pinInput.type === 'password') ? 'text' : 'password';
+      });
+      document.getElementById('btnGoogleLoginFallback').addEventListener('click', function () {
+        if (hasGasBackend()) {
+          showToast('Untuk login dengan Akun Google, buka portal lewat formbanpdmntt.my.id atau portal-form-banpdm.vercel.app.', 'error');
+          return;
+        }
+        var cid = String((appCache.settings && appCache.settings.googleClientId) || '').trim();
+        if (!cid) {
+          showToast('Google OAuth Client ID belum diatur. Masuk memakai Username & PIN lalu atur di tab Pengaturan.', 'error');
+          return;
+        }
+        renderGoogleLoginWidget();
+      });
       document.getElementById('btnCancelAdminLogin').addEventListener('click', function () {
         renderPublicList();
         switchView('public');

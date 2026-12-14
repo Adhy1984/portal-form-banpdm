@@ -93,6 +93,7 @@ function doPost(e) {
       checkAdminAuthStatus: checkAdminAuthStatus,
       setupInitialAdminPin: setupInitialAdminPin,
       loginAdmin: loginAdmin,
+      loginWithGoogleToken: loginWithGoogleToken,
       logoutAdmin: logoutAdmin,
       changeAdminPin: changeAdminPin,
       getAdminDashboardData: getAdminDashboardData,
@@ -341,6 +342,62 @@ function loginAdmin(payload) {
   };
 }
 
+/**
+ * Login Panel Admin menggunakan ID Token dari Google Identity Services.
+ * Memverifikasi token lewat endpoint tokeninfo Google + whitelist email Admin di ScriptProperties.
+ */
+function loginWithGoogleToken(payload) {
+  var idToken = String((payload && payload.idToken) || '').trim();
+  if (!idToken) {
+    throw new Error('Token Google tidak ditemukan. Silakan coba login ulang.');
+  }
+
+  var ss = getActiveSpreadsheetSafe_();
+  var settings = readSystemSettings_(ss);
+  var expectedClientId = String(settings.googleClientId || '').trim();
+  if (!expectedClientId) {
+    throw new Error('Google OAuth Client ID belum diatur di Pengaturan Admin.');
+  }
+
+  var allowedEmails = getAdminGoogleEmailsList_();
+  if (allowedEmails.length === 0) {
+    throw new Error('Daftar Email Admin Google yang diizinkan belum diatur di Pengaturan Admin.');
+  }
+
+  var resp = UrlFetchApp.fetch(
+    'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken),
+    { muteHttpExceptions: true }
+  );
+  if (resp.getResponseCode() !== 200) {
+    throw new Error('Verifikasi akun Google gagal atau sesi Google sudah kedaluwarsa.');
+  }
+
+  var tokenInfo = safeParseJson_(resp.getContentText(), null);
+  if (!tokenInfo || tokenInfo.error_description) {
+    throw new Error('Token Google tidak valid.');
+  }
+  if (String(tokenInfo.email_verified) !== 'true') {
+    throw new Error('Email akun Google Anda belum terverifikasi.');
+  }
+  if (String(tokenInfo.aud || '').trim() !== expectedClientId) {
+    throw new Error('Google Client ID pada token tidak sesuai dengan pengaturan aplikasi.');
+  }
+
+  var email = String(tokenInfo.email || '').trim().toLowerCase();
+  if (!email || allowedEmails.indexOf(email) === -1) {
+    throw new Error('Akun Google (' + (email || 'tidak diketahui') + ') tidak terdaftar sebagai Admin yang diizinkan.');
+  }
+
+  var token = createAdminSessionToken_();
+  return {
+    success: true,
+    token: token,
+    username: getAdminUsername_() || email,
+    email: email,
+    nama: String(tokenInfo.name || '').trim()
+  };
+}
+
 function logoutAdmin(token) {
   if (token) {
     CacheService.getScriptCache().remove('ADMIN_TOKEN_' + String(token));
@@ -486,7 +543,8 @@ function getAdminDashboardData(payload) {
     settings: settings,
     serverNowMs: new Date().getTime(),
     webAppUrl: getWebAppBaseUrl_(),
-    adminUsername: getAdminUsername_()
+    adminUsername: getAdminUsername_(),
+    adminGoogleEmails: getAdminGoogleEmails_()
   };
 }
 
@@ -838,7 +896,7 @@ function deleteFormResponse(payload) {
 }
 
 /**
- * Menyimpan pengaturan identitas (Nama Instansi, Subjudul, dan Logo BAN PDM).
+ * Menyimpan pengaturan identitas (Nama Instansi, Subjudul, Logo BAN PDM, Tema, dan Login Google).
  */
 function saveSystemSettings(payload) {
   requireAdminToken_(payload && payload.token);
@@ -846,6 +904,12 @@ function saveSystemSettings(payload) {
   var namaInstansi = sanitizePlainText_(payload.namaInstansi || 'BAN PDM', 100);
   var subjudulInstansi = sanitizePlainText_(payload.subjudulInstansi || '', 160);
   var logoData = String(payload.logoData || '').trim();
+  var temaAktif = normalizeThemeId_(payload.temaAktif);
+  var googleClientId = sanitizePlainText_(payload.googleClientId || '', 180);
+
+  if (googleClientId && /\s/.test(googleClientId)) {
+    throw new Error('Google OAuth Client ID tidak boleh mengandung spasi.');
+  }
 
   if (logoData) {
     var isValidDataUri = logoData.indexOf('data:image/') === 0;
@@ -871,6 +935,12 @@ function saveSystemSettings(payload) {
     upsertSettingRow_(sheet, schema, 'NamaInstansi', namaInstansi, nowStr);
     upsertSettingRow_(sheet, schema, 'SubjudulInstansi', subjudulInstansi, nowStr);
     upsertSettingRow_(sheet, schema, 'LogoData', logoData, nowStr);
+    upsertSettingRow_(sheet, schema, 'TemaAktif', temaAktif, nowStr);
+    upsertSettingRow_(sheet, schema, 'GoogleClientId', googleClientId, nowStr);
+
+    if (payload && payload.hasOwnProperty('adminGoogleEmails')) {
+      saveAdminGoogleEmails_(payload.adminGoogleEmails);
+    }
 
     SpreadsheetApp.flush();
 
@@ -879,8 +949,11 @@ function saveSystemSettings(payload) {
       settings: {
         namaInstansi: namaInstansi,
         subjudulInstansi: subjudulInstansi,
-        logoData: logoData
-      }
+        logoData: logoData,
+        temaAktif: temaAktif,
+        googleClientId: googleClientId
+      },
+      adminGoogleEmails: getAdminGoogleEmails_()
     };
   } finally {
     lock.releaseLock();
@@ -960,7 +1033,9 @@ function readSystemSettings_(ss) {
   var result = {
     namaInstansi: 'BAN PDM',
     subjudulInstansi: 'Portal Formulir & Daftar Hadir Digital',
-    logoData: ''
+    logoData: '',
+    temaAktif: 'ntt-sabana',
+    googleClientId: ''
   };
 
   if (!sheet || sheet.getLastRow() < 2) {
@@ -974,9 +1049,17 @@ function readSystemSettings_(ss) {
     if (key === 'NamaInstansi' && val) result.namaInstansi = val;
     if (key === 'SubjudulInstansi') result.subjudulInstansi = val;
     if (key === 'LogoData') result.logoData = val;
+    if (key === 'TemaAktif' && val) result.temaAktif = normalizeThemeId_(val);
+    if (key === 'GoogleClientId') result.googleClientId = String(val || '').trim();
   }
 
   return result;
+}
+
+function normalizeThemeId_(rawTheme) {
+  var allowed = ['ntt-sabana', 'ntt-komodo', 'ntt-kelimutu', 'ntt-malam-waerebo', 'ntt-tenun-laut'];
+  var t = String(rawTheme || '').trim().toLowerCase();
+  return (allowed.indexOf(t) !== -1) ? t : 'ntt-sabana';
 }
 
 function upsertSettingRow_(sheet, schema, key, value, nowStr) {
@@ -1395,4 +1478,36 @@ function requireAdminToken_(token) {
   if (!isValidAdminToken_(token)) {
     throw new Error('Sesi Admin telah berakhir. Silakan login kembali dengan PIN Admin.');
   }
+}
+
+function getAdminGoogleEmailsList_() {
+  var raw = String(PropertiesService.getScriptProperties().getProperty('ADMIN_GOOGLE_EMAILS') || '');
+  var parts = raw.split(/[,\n;]+/);
+  var list = [];
+  for (var i = 0; i < parts.length; i++) {
+    var em = String(parts[i] || '').trim().toLowerCase();
+    if (em && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) && list.indexOf(em) === -1) {
+      list.push(em);
+    }
+  }
+  return list;
+}
+
+function getAdminGoogleEmails_() {
+  return getAdminGoogleEmailsList_().join(', ');
+}
+
+function saveAdminGoogleEmails_(rawInput) {
+  var raw = String(rawInput || '');
+  var parts = raw.split(/[,\n;]+/);
+  var clean = [];
+  for (var i = 0; i < parts.length; i++) {
+    var em = String(parts[i] || '').trim().toLowerCase();
+    if (!em) continue;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+      throw new Error('Format email Google Admin tidak valid: ' + em);
+    }
+    if (clean.indexOf(em) === -1) clean.push(em);
+  }
+  PropertiesService.getScriptProperties().setProperty('ADMIN_GOOGLE_EMAILS', clean.join(','));
 }

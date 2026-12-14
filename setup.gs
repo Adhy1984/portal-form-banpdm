@@ -113,6 +113,31 @@ function otorisasiDrive() {
 }
 
 /**
+ * Opsional: jalankan di Apps Script Editor untuk mengatur Google OAuth Client ID
+ * dan daftar email Admin Google yang diizinkan (dipisahkan koma), serta memicu izin UrlFetchApp.
+ */
+function setupGoogleAdmin(clientId, allowedEmailsCsv) {
+  var ss = getActiveSpreadsheetSafe_();
+  var schema = getAppSchema_();
+  ensureSheetWithHeaders_(ss, schema.SHEETS.PENGATURAN, schema.HEADERS.PENGATURAN);
+  var sheet = ss.getSheetByName(schema.SHEETS.PENGATURAN);
+  var nowStr = formatJakartaTime_(new Date());
+
+  if (clientId) {
+    upsertSettingRow_(sheet, schema, 'GoogleClientId', String(clientId).trim(), nowStr);
+  }
+  if (allowedEmailsCsv) {
+    saveAdminGoogleEmails_(allowedEmailsCsv);
+  }
+  SpreadsheetApp.flush();
+  return {
+    success: true,
+    googleClientId: readSystemSettings_(ss).googleClientId,
+    adminGoogleEmails: getAdminGoogleEmails_()
+  };
+}
+
+/**
  * Memastikan sheet tersedia tanpa menghapus/mengosongkan sheet lama.
  * Jika sheet sudah ada dan ada kolom baru, kolom baru ditambahkan di paling kanan.
  * Mengembalikan true jika sheet baru dibuat atau belum memiliki baris data.
