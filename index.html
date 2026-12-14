@@ -336,14 +336,8 @@
       flex-shrink: 0;
     }
 
-    .nav-desktop-items {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
     .nav-overflow-btn {
-      display: none;
+      display: inline-flex;
     }
 
     .nav-overflow-menu {
@@ -351,12 +345,12 @@
       position: absolute;
       right: 0;
       top: calc(100% + 8px);
-      min-width: 200px;
+      min-width: 215px;
       background: var(--bg-card);
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border-strong);
       border-radius: var(--radius-md);
       box-shadow: var(--shadow-lg);
-      padding: 6px;
+      padding: 8px;
       z-index: 60;
     }
 
@@ -1460,12 +1454,6 @@
       .navbar-inner {
         padding: 10px 12px;
       }
-      .nav-desktop-items {
-        display: none;
-      }
-      .nav-overflow-btn {
-        display: inline-flex;
-      }
       .page-header {
         padding: 14px 16px;
         margin-bottom: 16px;
@@ -1696,20 +1684,20 @@
       </div>
 
       <nav class="nav-actions">
-        <div class="nav-desktop-items">
-          <button type="button" class="btn btn-ghost active" id="navBtnPublic" data-nav="public">
-            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            Isi Formulir
-          </button>
-        </div>
-
-        <button type="button" class="btn btn-secondary btn-sm nav-overflow-btn" id="navOverflowToggle" aria-label="Menu Lainnya">
+        <button type="button" class="btn btn-secondary btn-sm nav-overflow-btn" id="navOverflowToggle" aria-label="Buka Menu">
           <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           Menu
         </button>
 
         <div class="nav-overflow-menu" id="navOverflowMenu">
-          <button type="button" class="btn btn-ghost" data-nav="public" style="justify-content:flex-start;">Isi Formulir</button>
+          <button type="button" class="btn btn-ghost active" id="navBtnPublic" data-nav="public" style="justify-content:flex-start; width:100%;">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            Isi Formulir
+          </button>
+          <button type="button" class="btn btn-ghost" id="navBtnAdmin" data-nav="admin" style="justify-content:flex-start; width:100%;">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Panel Admin
+          </button>
         </div>
       </nav>
     </div>
@@ -2501,6 +2489,7 @@
         document.getElementById('navOverflowMenu').classList.remove('open');
 
         var navPublic = document.getElementById('navBtnPublic');
+        var navAdmin = document.getElementById('navBtnAdmin');
         var publicEl = document.getElementById('publicView');
         var loginEl = document.getElementById('adminLoginView');
         var adminEl = document.getElementById('adminView');
@@ -2511,6 +2500,9 @@
 
         if (navPublic) {
           navPublic.classList.toggle('active', targetView === 'public');
+        }
+        if (navAdmin) {
+          navAdmin.classList.toggle('active', targetView === 'admin' || targetView === 'adminLogin');
         }
       }
 
@@ -4085,9 +4077,15 @@
        * ====================================================================== */
 
       document.addEventListener('click', function (e) {
+        // Tutup dropdown Menu jika klik di luar nav-actions
+        if (!e.target.closest('.nav-actions')) {
+          document.getElementById('navOverflowMenu').classList.remove('open');
+        }
+
         // Navbar switch
         var navBtn = e.target.closest('[data-nav]');
         if (navBtn) {
+          document.getElementById('navOverflowMenu').classList.remove('open');
           var target = navBtn.getAttribute('data-nav');
           if (target === 'admin') {
             enterAdminFlow();
