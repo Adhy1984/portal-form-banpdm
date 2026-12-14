@@ -1308,6 +1308,8 @@
       border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .badge-navy {
@@ -1599,6 +1601,7 @@
     .table-wrap {
       width: 100%;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
       background: var(--bg-card);
@@ -1617,7 +1620,7 @@
       text-align: left;
       padding: 11px 12px;
       border-bottom: 1px solid var(--border);
-      white-space: normal;
+      white-space: nowrap;
       vertical-align: middle;
     }
 
@@ -1627,7 +1630,8 @@
       color: var(--text-main);
       vertical-align: top;
       white-space: normal;
-      word-break: break-word;
+      overflow-wrap: break-word;
+      word-break: normal;
       line-height: 1.45;
     }
 
@@ -1947,6 +1951,94 @@
       .ntt-bg-sasando {
         width: 96px;
         opacity: 0.95;
+      }
+      .admin-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .tab-btn {
+        min-width: 0;
+        font-size: 12.5px;
+        padding: 9px 8px;
+        text-align: center;
+      }
+      .toolbar,
+      .toolbar-group {
+        width: 100%;
+      }
+      .toolbar-group > .input-control,
+      .toolbar-group > select {
+        max-width: 100% !important;
+        width: 100%;
+      }
+      .table-wrap.table-rekap-scroll table.data-table {
+        min-width: 640px;
+      }
+      .table-wrap.table-mobile-cards {
+        overflow-x: visible;
+        border: none;
+        background: transparent;
+      }
+      .table-wrap.table-mobile-cards table.data-table,
+      .table-wrap.table-mobile-cards table.data-table tbody {
+        display: block;
+        width: 100%;
+      }
+      .table-wrap.table-mobile-cards table.data-table thead {
+        display: none;
+      }
+      .table-wrap.table-mobile-cards table.data-table tbody tr {
+        display: block;
+        width: 100%;
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 12px 14px;
+        margin-bottom: 12px;
+        box-shadow: var(--shadow-sm);
+      }
+      .table-wrap.table-mobile-cards table.data-table tbody td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 0;
+        border-bottom: 1px dashed #EBDCC4;
+        text-align: right;
+        font-size: 13px;
+      }
+      .table-wrap.table-mobile-cards table.data-table tbody td:first-child {
+        display: block;
+        text-align: left;
+        padding-top: 2px;
+        padding-bottom: 9px;
+        border-bottom: 1px solid var(--border);
+      }
+      .table-wrap.table-mobile-cards table.data-table tbody td.cell-actions {
+        display: block;
+        text-align: left;
+        padding-top: 10px;
+        padding-bottom: 2px;
+        border-bottom: none;
+      }
+      .table-wrap.table-mobile-cards table.data-table tbody td[data-label]::before {
+        content: attr(data-label);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-muted);
+        text-align: left;
+        flex-shrink: 0;
+      }
+      .table-wrap.table-mobile-cards table.data-table tbody td.cell-actions[data-label]::before {
+        display: block;
+        margin-bottom: 3px;
+      }
+      .table-wrap.table-mobile-cards table.data-table tbody td[colspan] {
+        display: block;
+        text-align: center;
+        border-bottom: none;
+        padding: 20px 8px;
       }
     }
   </style>
@@ -2589,7 +2681,7 @@
           </button>
         </div>
 
-        <div id="adminFormsTableWrap" class="table-wrap">
+        <div id="adminFormsTableWrap" class="table-wrap table-mobile-cards">
           <table class="data-table">
             <thead>
               <tr>
@@ -2637,7 +2729,7 @@
           </div>
         </div>
 
-        <div class="table-wrap">
+        <div class="table-wrap table-rekap-scroll">
           <table class="data-table">
             <thead id="rekapThead"></thead>
             <tbody id="rekapTbody"></tbody>
@@ -2669,7 +2761,7 @@
           </div>
         </div>
 
-        <div class="table-wrap">
+        <div class="table-wrap table-mobile-cards">
           <table class="data-table">
             <thead>
               <tr>
@@ -2800,7 +2892,7 @@
                 </div>
               </form>
 
-              <div class="table-wrap">
+              <div class="table-wrap table-mobile-cards">
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -4369,11 +4461,11 @@
               : '';
             rowsHtml += '<tr>' +
               '<td><div style="font-weight:700; color:var(--text-main);">' + escHtml(f.judul) + '</div><div style="font-size:12px; color:var(--text-light);">' + escHtml(f.formId) + ' &bull; Tab: ' + escHtml(f.namaSheetRespon) + '</div>' + timerInfoHtml + '</td>' +
-              '<td><span class="badge badge-navy">' + escHtml(f.kategori) + '</span></td>' +
-              '<td>' + (f.kolom ? f.kolom.length : 0) + ' kolom</td>' +
-              '<td><strong>' + (f.totalRespon || 0) + '</strong> data</td>' +
-              '<td><span class="badge ' + badgeClass + '">' + escHtml(f.status) + '</span></td>' +
-              '<td><div style="display:flex; flex-wrap:wrap; gap:6px;">' +
+              '<td data-label="Kategori"><span class="badge badge-navy">' + escHtml(f.kategori) + '</span></td>' +
+              '<td data-label="Kolom">' + (f.kolom ? f.kolom.length : 0) + ' kolom</td>' +
+              '<td data-label="Respon"><strong>' + (f.totalRespon || 0) + '</strong> data</td>' +
+              '<td data-label="Status"><span class="badge ' + badgeClass + '">' + escHtml(f.status) + '</span></td>' +
+              '<td class="cell-actions"><div style="display:flex; flex-wrap:wrap; gap:6px;">' +
                 '<button type="button" class="btn btn-secondary btn-sm" data-form-action="share" data-id="' + escHtml(f.formId) + '">QR &amp; Link</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" data-form-action="edit" data-id="' + escHtml(f.formId) + '">Edit Kolom</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" data-form-action="rekap" data-id="' + escHtml(f.formId) + '">Rekap</button>' +
@@ -5333,10 +5425,10 @@
                 var roleCls = (lg.peran === 'Admin') ? 'badge-navy' : (lg.peran === 'User' ? 'badge-success' : 'badge-muted');
                 html += '<tr>' +
                   '<td style="white-space:nowrap;"><div>' + escHtml(lg.waktu) + '</div><div style="font-size:11px; color:var(--text-light);">' + escHtml(lg.logId) + '</div></td>' +
-                  '<td><div style="font-weight:700;">' + escHtml(lg.aktor) + '</div><span class="badge ' + roleCls + '">' + escHtml(lg.peran) + '</span></td>' +
-                  '<td style="font-weight:600;">' + escHtml(lg.aksi) + '</td>' +
-                  '<td>' + escHtml(lg.target || '-') + '</td>' +
-                  '<td>' + escHtml(lg.detail || '-') + '</td>' +
+                  '<td data-label="Aktor"><div style="font-weight:700;">' + escHtml(lg.aktor) + '</div><span class="badge ' + roleCls + '">' + escHtml(lg.peran) + '</span></td>' +
+                  '<td data-label="Aksi" style="font-weight:600;">' + escHtml(lg.aksi) + '</td>' +
+                  '<td data-label="Target">' + escHtml(lg.target || '-') + '</td>' +
+                  '<td data-label="Detail" class="cell-actions">' + escHtml(lg.detail || '-') + '</td>' +
                 '</tr>';
               }
               tbody.innerHTML = html;
@@ -5373,10 +5465,10 @@
           var toggleTxt = (u.status === 'Aktif') ? 'Nonaktifkan' : 'Aktifkan';
           html += '<tr>' +
             '<td><div style="font-weight:700;">' + escHtml(u.username) + '</div><div style="font-size:11.5px; color:var(--text-light);">' + escHtml(u.userId) + '</div></td>' +
-            '<td>' + escHtml(u.namaLengkap) + '</td>' +
-            '<td>' + (u.emailGoogle ? escHtml(u.emailGoogle) : '<span style="color:var(--text-light);">-</span>') + '</td>' +
-            '<td><span class="badge ' + badgeCls + '">' + escHtml(u.status) + '</span></td>' +
-            '<td><div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+            '<td data-label="Nama">' + escHtml(u.namaLengkap) + '</td>' +
+            '<td data-label="Email Google">' + (u.emailGoogle ? escHtml(u.emailGoogle) : '<span style="color:var(--text-light);">-</span>') + '</td>' +
+            '<td data-label="Status"><span class="badge ' + badgeCls + '">' + escHtml(u.status) + '</span></td>' +
+            '<td class="cell-actions"><div style="display:flex; gap:6px; flex-wrap:wrap;">' +
               '<button type="button" class="btn btn-secondary btn-sm" data-user-action="edit" data-uid="' + escHtml(u.userId) + '">Edit</button>' +
               '<button type="button" class="btn btn-ghost btn-sm" data-user-action="toggle" data-uid="' + escHtml(u.userId) + '">' + toggleTxt + '</button>' +
               '<button type="button" class="btn btn-danger btn-sm" data-user-action="delete" data-uid="' + escHtml(u.userId) + '">Hapus</button>' +
