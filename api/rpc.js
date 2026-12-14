@@ -17,8 +17,8 @@ const ALLOWED_THEMES = ['ntt-sabana', 'ntt-komodo', 'ntt-kelimutu', 'ntt-malam-w
  * ============================================================================ */
 
 function getSupabaseConfig() {
-  const url = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const url = String(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   if (!url || !key) {
     throw new Error('Database Supabase belum dikonfigurasi. Tambahkan SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY di Environment Variables Vercel.');
   }
