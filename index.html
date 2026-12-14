@@ -54,10 +54,16 @@
       <span>Mode Pratinjau Lokal: Layanan backend Google Apps Script tidak terdeteksi di lingkungan browser ini. Deploy sebagai Web App Google Apps Script agar formulir tersimpan ke Google Sheets.</span>
     </div>
 
-    <!-- Global Loading View -->
-    <section id="loadingView" class="empty-state">
-      <div class="spinner spinner-dark" style="margin:0 auto 12px;"></div>
-      <div>Memuat portal formulir...</div>
+    <!-- Global Loading View (Logo BAN PDM Beranimasi di Tengah) -->
+    <section id="loadingView" class="empty-state loading-stage">
+      <div class="banpdm-loader-box" aria-live="polite">
+        <div class="banpdm-loader-orbit">
+          <span class="banpdm-loader-ring" aria-hidden="true"></span>
+          <span class="banpdm-loader-ring banpdm-loader-ring-inner" aria-hidden="true"></span>
+          <div class="banpdm-loader-logo" id="loadingLogoContainer"><img src="/logo-banpdm.png" alt="Logo BAN-PDM"></div>
+        </div>
+        <div class="banpdm-loader-text" id="loadingViewText">Memuat portal formulir...</div>
+      </div>
     </section>
 
     <!-- PUBLIC VIEW -->
@@ -233,6 +239,21 @@
         </div>
       </div>
 
+      <!-- Kartu Ucapan Selamat Datang Admin / User -->
+      <div id="adminWelcomeCard" class="welcome-card hidden">
+        <div class="welcome-card-left">
+          <div class="welcome-avatar" id="welcomeAvatarBadge" aria-hidden="true">A</div>
+          <div class="welcome-text-group">
+            <div class="welcome-eyebrow" id="welcomeGreetingTime">Selamat Datang</div>
+            <h2 class="welcome-title" id="welcomeGreetingTitle">Selamat Datang, Admin</h2>
+            <p class="welcome-subtitle" id="welcomeGreetingSubtitle">Kelola formulir, pantau rekap peserta, dan atur sistem dengan mudah.</p>
+          </div>
+        </div>
+        <div class="welcome-card-meta">
+          <span class="welcome-role-pill" id="welcomeRolePill">Admin</span>
+        </div>
+      </div>
+
       <!-- Metrics Grid (3 Kolom Kompak) -->
       <div class="metrics-grid">
         <div class="metric-card">
@@ -398,7 +419,7 @@
 
       <!-- TAB 4: PENGATURAN LOGO, TEMA NTT, LOGIN GOOGLE, USER & PIN -->
       <div id="adminTabSettings" class="hidden">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:16px; align-items:start;">
+        <div class="settings-grid">
           <!-- Pengaturan Instansi, Tema NTT, Logo & Login Google -->
           <div class="card">
             <div class="card-body">
@@ -667,6 +688,18 @@
 
   <!-- AREA CETAK DAFTAR HADIR (PDF) -->
   <div id="printSection"></div>
+
+  <!-- GLOBAL DATA LOADING OVERLAY (LOGO BAN PDM BERANIMASI) -->
+  <div id="globalLoadingOverlay" class="global-loading-overlay hidden" role="status" aria-live="polite">
+    <div class="banpdm-loader-box banpdm-loader-overlay-card">
+      <div class="banpdm-loader-orbit">
+        <span class="banpdm-loader-ring" aria-hidden="true"></span>
+        <span class="banpdm-loader-ring banpdm-loader-ring-inner" aria-hidden="true"></span>
+        <div class="banpdm-loader-logo" id="overlayLoadingLogoContainer"><img src="/logo-banpdm.png" alt="Logo BAN-PDM"></div>
+      </div>
+      <div class="banpdm-loader-text" id="globalLoadingText">Memuat data...</div>
+    </div>
+  </div>
 
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>

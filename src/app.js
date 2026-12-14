@@ -54,6 +54,7 @@
     adminTab: 'forms',
     adminToken: readStoredAdminToken(),
     adminUsername: '',
+    adminDisplayName: '',
     adminRole: 'Admin',
     adminGoogleEmails: '',
     usersList: [],
@@ -275,8 +276,28 @@
     renderLogoInto(document.getElementById('loginLogoContainer'), s.logoData);
     renderLogoInto(document.getElementById('publicFormLogo'), s.logoData);
     renderLogoInto(document.getElementById('settingLogoPreview'), s.logoData);
+    renderLogoInto(document.getElementById('loadingLogoContainer'), s.logoData);
+    renderLogoInto(document.getElementById('overlayLoadingLogoContainer'), s.logoData);
     document.getElementById('publicFormInstansi').textContent = title;
     applyThemeToUi(s.temaAktif || 'ntt-sabana');
+  }
+
+  var globalLoadingDepth = 0;
+
+  function setGlobalDataLoading(isLoading, message) {
+    var overlay = document.getElementById('globalLoadingOverlay');
+    var labelEl = document.getElementById('globalLoadingText');
+    if (!overlay) return;
+    if (isLoading) {
+      globalLoadingDepth++;
+      if (labelEl) labelEl.textContent = message || 'Memuat data...';
+      overlay.classList.remove('hidden');
+    } else {
+      globalLoadingDepth = Math.max(0, globalLoadingDepth - 1);
+      if (globalLoadingDepth === 0) {
+        overlay.classList.add('hidden');
+      }
+    }
   }
 
   function showToast(message, type) {
@@ -913,13 +934,16 @@
       return;
     }
     if (state.adminToken) {
+      setGlobalDataLoading(true, 'Memeriksa sesi pengguna...');
       callGas(
         'checkAdminAuthStatus',
         state.adminToken,
         function (res) {
+          setGlobalDataLoading(false);
           state.isPinConfigured = Boolean(res.isPinConfigured);
           state.isUsernameConfigured = Boolean(res.isUsernameConfigured);
           if (res.username) state.adminUsername = res.username;
+          if (res.displayName || res.username) state.adminDisplayName = res.displayName || res.username;
           if (res.role) state.adminRole = res.role;
           if (res.isAuthenticated) {
             applyRoleUiRestrictions();
@@ -934,11 +958,13 @@
           } else {
             stopAdminSessionWatch();
             state.adminToken = '';
+            state.adminDisplayName = '';
             clearAdminTokenStorage();
             openAuthModal();
           }
         },
         function () {
+          setGlobalDataLoading(false);
           openAuthModal();
         }
       );
@@ -961,12 +987,15 @@
       noticeEl.textContent = 'Memverifikasi akun Google Anda...';
       noticeEl.classList.remove('hidden');
     }
+    setGlobalDataLoading(true, 'Memverifikasi akun Google...');
     callGas(
       'loginWithGoogleToken',
       { idToken: idToken },
       function (res) {
+        setGlobalDataLoading(false);
         if (noticeEl) noticeEl.classList.add('hidden');
         state.adminUsername = res.username || res.email || 'Admin';
+        state.adminDisplayName = res.displayName || res.nama || res.username || res.email || 'Admin';
         state.adminRole = res.role || 'Admin';
         state.adminToken = res.token;
         saveAdminTokenStorage(res.token);
@@ -982,6 +1011,7 @@
         showToast('Berhasil masuk dengan Google (' + (res.email || state.adminUsername) + ')!', 'success');
       },
       function (err) {
+        setGlobalDataLoading(false);
         if (noticeEl) {
           noticeEl.textContent = (err && err.message) ? err.message : 'Verifikasi Google gagal.';
           noticeEl.classList.remove('hidden');
@@ -1147,14 +1177,17 @@
       }
 
       setButtonBusy(btn, true, 'Menyimpan...');
+      setGlobalDataLoading(true, 'Menyiapkan akun Admin...');
       callGas(
         'setupInitialAdminPin',
         { username: username, pin: pin },
         function (res) {
+          setGlobalDataLoading(false);
           setButtonBusy(btn, false, null, 'Simpan & Masuk');
           state.isPinConfigured = true;
           state.isUsernameConfigured = true;
           state.adminUsername = res.username || username;
+          state.adminDisplayName = res.displayName || res.username || username;
           state.adminRole = res.role || 'Admin';
           state.adminToken = res.token;
           saveAdminTokenStorage(res.token);
@@ -1165,6 +1198,7 @@
           showToast('Akun Admin berhasil disiapkan!', 'success');
         },
         function (err) {
+          setGlobalDataLoading(false);
           setButtonBusy(btn, false, null, 'Simpan & Masuk');
           showToast(err.message, 'error');
         }
@@ -1178,12 +1212,15 @@
     }
 
     setButtonBusy(btn, true, 'Memeriksa...');
+    setGlobalDataLoading(true, 'Memverifikasi akun...');
     callGas(
       'loginAdmin',
       { username: username, pin: pin },
       function (res) {
+        setGlobalDataLoading(false);
         setButtonBusy(btn, false, null, 'Masuk');
         state.adminUsername = res.username || username;
+        state.adminDisplayName = res.displayName || res.namaLengkap || res.username || username;
         state.adminRole = res.role || 'Admin';
         state.adminToken = res.token;
         saveAdminTokenStorage(res.token);
@@ -1196,9 +1233,10 @@
           switchAdminTab(pBootTab);
         }
         loadAdminDashboard(true);
-        showToast('Selamat datang, ' + state.adminUsername + '!', 'success');
+        showToast('Selamat datang, ' + state.adminDisplayName + '!', 'success');
       },
       function (err) {
+        setGlobalDataLoading(false);
         setButtonBusy(btn, false, null, 'Masuk');
         showToast(err.message, 'error');
       }
@@ -1209,6 +1247,46 @@
    * ADMIN DASHBOARD & CLIENT-SIDE CACHE
    * ====================================================================== */
 
+  function getTimeGreetingId() {
+    var hour = new Date().getHours();
+    if (hour >= 4 && hour < 11) return 'Selamat Pagi';
+    if (hour >= 11 && hour < 15) return 'Selamat Siang';
+    if (hour >= 15 && hour < 18) return 'Selamat Sore';
+    return 'Selamat Malam';
+  }
+
+  function renderAdminWelcomeCard() {
+    var cardEl = document.getElementById('adminWelcomeCard');
+    var avatarEl = document.getElementById('welcomeAvatarBadge');
+    var eyebrowEl = document.getElementById('welcomeGreetingTime');
+    var titleEl = document.getElementById('welcomeGreetingTitle');
+    var subEl = document.getElementById('welcomeGreetingSubtitle');
+    var pillEl = document.getElementById('welcomeRolePill');
+    if (!cardEl || !titleEl) return;
+
+    var isAdmin = (state.adminRole || 'Admin') === 'Admin';
+    var rawName = String(state.adminDisplayName || state.adminUsername || '').trim();
+    var rolePrefix = isAdmin ? 'Admin' : 'User';
+    var greetingHeading = (!rawName || rawName.toLowerCase() === rolePrefix.toLowerCase())
+      ? ('Selamat Datang, ' + rolePrefix)
+      : ('Selamat Datang, ' + rolePrefix + ' ' + rawName);
+    var initialChar = (rawName || rolePrefix).charAt(0).toUpperCase();
+
+    if (avatarEl) avatarEl.textContent = initialChar;
+    if (eyebrowEl) eyebrowEl.textContent = getTimeGreetingId() + ' • Portal BAN PDM Provinsi NTT';
+    titleEl.textContent = greetingHeading;
+    if (subEl) {
+      subEl.textContent = isAdmin
+        ? 'Anda masuk sebagai Admin. Anda dapat mengelola formulir, rekap data, pengguna, riwayat aktivitas, dan pengaturan sistem.'
+        : 'Anda masuk sebagai User (Operator). Anda dapat mengelola formulir, memantau rekap peserta, dan mencetak daftar hadir.';
+    }
+    if (pillEl) {
+      pillEl.textContent = isAdmin ? 'Admin' : 'User (Operator)';
+      pillEl.classList.toggle('role-user', !isAdmin);
+    }
+    cardEl.classList.remove('hidden');
+  }
+
   function applyRoleUiRestrictions() {
     var isAdmin = (state.adminRole || 'Admin') === 'Admin';
     var roleBadge = document.getElementById('adminRoleBadge');
@@ -1217,6 +1295,7 @@
       roleBadge.style.color = isAdmin ? '#1E3A8A' : '#0F766E';
       roleBadge.style.borderColor = isAdmin ? '#BFDBFE' : '#99F6E4';
     }
+    renderAdminWelcomeCard();
     var actBtn = document.getElementById('adminTabBtnActivity');
     var setBtn = document.getElementById('adminTabBtnSettings');
     if (actBtn) actBtn.classList.toggle('hidden', !isAdmin);
@@ -1261,6 +1340,7 @@
       return;
     }
 
+    setGlobalDataLoading(true, 'Memuat data dashboard...');
     callGas(
       'getAdminDashboardData',
       {
@@ -1271,6 +1351,7 @@
         offset: state.formQuery.offset
       },
       function (res) {
+        setGlobalDataLoading(false);
         if (res.serverNowMs) {
           state.serverOffsetMs = Number(res.serverNowMs) - Date.now();
         }
@@ -1284,6 +1365,9 @@
         }
         if (res.adminUsername) {
           state.adminUsername = res.adminUsername;
+        }
+        if (res.adminDisplayName || res.adminUsername) {
+          state.adminDisplayName = res.adminDisplayName || state.adminDisplayName || res.adminUsername;
         }
         if (res.role) {
           state.adminRole = res.role;
@@ -1299,6 +1383,7 @@
         renderAdminDashboard(res);
       },
       function (err) {
+        setGlobalDataLoading(false);
         handleAdminError(err);
       }
     );
@@ -1335,6 +1420,8 @@
     stopAdminSessionWatch();
     var oldTok = state.adminToken;
     state.adminToken = '';
+    state.adminUsername = '';
+    state.adminDisplayName = '';
     state.adminRole = 'Admin';
     clearAdminTokenStorage();
     appCache.adminDashboard = null;
@@ -1936,7 +2023,8 @@
       return;
     }
 
-    document.getElementById('rekapSummaryText').textContent = 'Memuat data dari Google Sheets...';
+    document.getElementById('rekapSummaryText').textContent = 'Memuat data dari database...';
+    setGlobalDataLoading(true, 'Memuat data rekap peserta...');
     callGas(
       'getFormResponses',
       {
@@ -1949,10 +2037,12 @@
         offset: state.rekapQuery.offset
       },
       function (res) {
+        setGlobalDataLoading(false);
         appCache.responsesByKey[key] = res;
         renderRekapTable(res);
       },
       function (err) {
+        setGlobalDataLoading(false);
         document.getElementById('rekapSummaryText').textContent = 'Gagal memuat data.';
         handleAdminError(err);
       }
@@ -2401,7 +2491,8 @@
 
   function loadActivityLogs(forceRefresh) {
     if ((state.adminRole || 'Admin') !== 'Admin') return;
-    document.getElementById('activitySummaryText').textContent = 'Memuat riwayat aktivitas dari Google Sheets...';
+    document.getElementById('activitySummaryText').textContent = 'Memuat riwayat aktivitas sistem...';
+    setGlobalDataLoading(true, 'Memuat riwayat aktivitas...');
 
     callGas(
       'getActivityLogs',
@@ -2415,6 +2506,7 @@
         offset: state.activityQuery.offset
       },
       function (res) {
+        setGlobalDataLoading(false);
         var logs = res.logs || [];
         document.getElementById('activitySummaryText').textContent =
           'Menampilkan ' + logs.length + ' dari ' + res.filteredCount + ' log (Total keseluruhan: ' + res.totalCount + ' aktivitas).';
@@ -2450,6 +2542,7 @@
         );
       },
       function (err) {
+        setGlobalDataLoading(false);
         handleAdminError(err);
       }
     );

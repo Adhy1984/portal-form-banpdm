@@ -801,18 +801,38 @@ async function submitFormResponse(payload) {
   };
 }
 
+async function resolveSessionDisplayName(sess, secMap) {
+  if (!sess) return '';
+  if ((sess.role || 'Admin') === 'User') {
+    const uname = String(sess.user || '').trim();
+    if (uname) {
+      const rows = await sbSelect(
+        'pengguna_sistem',
+        'select=username,nama_lengkap&username=eq.' + encodeURIComponent(uname)
+      ).catch(() => []);
+      if (rows && rows.length && rows[0].nama_lengkap) {
+        return String(rows[0].nama_lengkap).trim();
+      }
+    }
+    return uname || 'User';
+  }
+  return String(sess.user || (secMap && secMap.ADMIN_USERNAME) || 'Admin').trim();
+}
+
 async function checkAdminAuthStatus(token) {
   const [secMap, sess] = await Promise.all([
     readSecurityMap(),
     getValidAdminSession(token, false)
   ]);
   const authed = Boolean(sess);
+  const displayName = authed ? await resolveSessionDisplayName(sess, secMap) : '';
   return {
     success: true,
     isPinConfigured: Boolean(secMap.ADMIN_PIN_HASH && secMap.ADMIN_PIN_SALT),
     isUsernameConfigured: Boolean(secMap.ADMIN_USERNAME),
     isAuthenticated: authed,
     username: authed ? (sess.user || secMap.ADMIN_USERNAME || '') : '',
+    displayName,
     role: authed ? (sess.role || 'Admin') : ''
   };
 }
@@ -892,6 +912,7 @@ async function loginAdmin(payload, req) {
       sessionExpiresAt: sess.expiresAt,
       sessionTtlSec: sess.ttlSec,
       username: adminUser,
+      displayName: adminUser,
       role: 'Admin'
     };
   }
@@ -916,6 +937,7 @@ async function loginAdmin(payload, req) {
         sessionTtlSec: sessUser.ttlSec,
         username: targetUser.username,
         namaLengkap: targetUser.nama_lengkap,
+        displayName: targetUser.nama_lengkap || targetUser.username,
         role: 'User'
       };
     }
@@ -959,7 +981,8 @@ async function loginWithGoogleToken(payload) {
       username: actor,
       email,
       role: 'Admin',
-      nama: String(tokenInfo.name || '').trim()
+      nama: String(tokenInfo.name || '').trim(),
+      displayName: String(tokenInfo.name || '').trim() || actor
     };
   }
 
@@ -973,6 +996,7 @@ async function loginWithGoogleToken(payload) {
     }
     const sessUser = await createAdminSessionToken('google', userByEmail.username, 'User');
     await appendActivityLog(userByEmail.username, 'User', 'Login Google', email, 'Login User via Akun Google');
+    const resolvedUserDisplay = userByEmail.nama_lengkap || String(tokenInfo.name || '').trim() || userByEmail.username;
     return {
       success: true,
       token: sessUser.token,
@@ -981,7 +1005,8 @@ async function loginWithGoogleToken(payload) {
       username: userByEmail.username,
       email,
       role: 'User',
-      nama: userByEmail.nama_lengkap || String(tokenInfo.name || '').trim()
+      nama: resolvedUserDisplay,
+      displayName: resolvedUserDisplay
     };
   }
 
@@ -1159,6 +1184,7 @@ async function getAdminDashboardData(payload) {
     serverNowMs: Date.now(),
     webAppUrl: '',
     adminUsername: sess.user || secMap.ADMIN_USERNAME || '',
+    adminDisplayName: await resolveSessionDisplayName(sess, secMap),
     role,
     adminGoogleEmails: (role === 'Admin') ? getAllowedGoogleEmailsList(secMap).join(', ') : '',
     users: (role === 'Admin') ? (userRows || []).map(mapUserPublic) : []
