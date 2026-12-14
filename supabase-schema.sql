@@ -106,6 +106,30 @@ ALTER TABLE public.respon_form ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pengguna_sistem ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.riwayat_aktivitas ENABLE ROW LEVEL SECURITY;
 
+-- Berikan izin akses eksplisit hanya kepada role server (service_role),
+-- sementara role publik (anon) tetap tidak memiliki akses tabel apa pun.
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON TABLE
+  public.keamanan_admin,
+  public.pengaturan_sistem,
+  public.sesi_admin,
+  public.rate_limit_login,
+  public.master_form,
+  public.respon_form,
+  public.pengguna_sistem,
+  public.riwayat_aktivitas
+TO service_role;
+REVOKE ALL ON TABLE
+  public.keamanan_admin,
+  public.pengaturan_sistem,
+  public.sesi_admin,
+  public.rate_limit_login,
+  public.master_form,
+  public.respon_form,
+  public.pengguna_sistem,
+  public.riwayat_aktivitas
+FROM anon, authenticated;
+
 -- ============================================================================
 -- SUPABASE STORAGE BUCKET UNTUK UPLOAD PDF (Maks. 5 MB)
 -- ============================================================================
