@@ -94,6 +94,7 @@ function doPost(e) {
       setupInitialAdminPin: setupInitialAdminPin,
       loginAdmin: loginAdmin,
       loginWithGoogleToken: loginWithGoogleToken,
+      pingAdminSession: pingAdminSession,
       logoutAdmin: logoutAdmin,
       changeAdminPin: changeAdminPin,
       getAdminDashboardData: getAdminDashboardData,
@@ -140,10 +141,12 @@ function getPublicBootstrap(requestedFormId) {
   for (var i = 0; i < allForms.length; i++) {
     var form = allForms[i];
     if (form.status === 'Aktif') {
-      activeForms.push(form);
+      activeForms.push(toPublicFormView_(form));
     }
     if (reqId && form.formId === reqId) {
-      selectedForm = form;
+      selectedForm = (form.status === 'Aktif')
+        ? toPublicFormView_(form)
+        : { formId: form.formId, judul: form.judul, status: form.status };
     }
   }
 
@@ -296,20 +299,25 @@ function setupInitialAdminPin(payload) {
     }
 
     if (hasPin && !hasUser) {
+      assertLoginNotRateLimited_();
       // Migrasi mulus bagi akun lama yang baru memiliki PIN: wajib cocok dengan PIN lama
       if (!verifyHashedAdminPin_(cleanPin)) {
+        recordFailedLoginAttempt_();
         throw new Error('PIN Admin saat ini tidak cocok. Masukkan PIN Anda yang berlaku untuk memasang Username.');
       }
+      clearFailedLoginAttempts_();
       saveAdminUsername_(cleanUser);
     } else {
       saveAdminUsername_(cleanUser);
       saveHashedAdminPin_(cleanPin);
     }
 
-    var token = createAdminSessionToken_();
+    var sess = createAdminSessionToken_('setup', getAdminUsername_());
     return {
       success: true,
-      token: token,
+      token: sess.token,
+      sessionExpiresAt: sess.expiresAt,
+      sessionTtlSec: sess.ttlSec,
       username: getAdminUsername_(),
       message: 'Akun Admin berhasil disiapkan.'
     };
@@ -319,6 +327,8 @@ function setupInitialAdminPin(payload) {
 }
 
 function loginAdmin(payload) {
+  assertLoginNotRateLimited_();
+
   var cleanUser = '';
   var cleanPin = '';
   if (payload && typeof payload === 'object') {
@@ -332,12 +342,16 @@ function loginAdmin(payload) {
     throw new Error('Akun Admin belum lengkap. Silakan lengkapi Username & PIN terlebih dahulu.');
   }
   if (!verifyAdminUsername_(cleanUser) || !verifyHashedAdminPin_(cleanPin)) {
+    recordFailedLoginAttempt_();
     throw new Error('Username atau PIN Admin tidak cocok. Silakan periksa kembali.');
   }
-  var token = createAdminSessionToken_();
+  clearFailedLoginAttempts_();
+  var sess = createAdminSessionToken_('pin', getAdminUsername_());
   return {
     success: true,
-    token: token,
+    token: sess.token,
+    sessionExpiresAt: sess.expiresAt,
+    sessionTtlSec: sess.ttlSec,
     username: getAdminUsername_()
   };
 }
@@ -388,19 +402,32 @@ function loginWithGoogleToken(payload) {
     throw new Error('Akun Google (' + (email || 'tidak diketahui') + ') tidak terdaftar sebagai Admin yang diizinkan.');
   }
 
-  var token = createAdminSessionToken_();
+  var sess = createAdminSessionToken_('google', email);
   return {
     success: true,
-    token: token,
+    token: sess.token,
+    sessionExpiresAt: sess.expiresAt,
+    sessionTtlSec: sess.ttlSec,
     username: getAdminUsername_() || email,
     email: email,
     nama: String(tokenInfo.name || '').trim()
   };
 }
 
+function pingAdminSession(payload) {
+  var tok = (payload && typeof payload === 'object') ? payload.token : payload;
+  var sess = requireAdminToken_(tok, true);
+  return {
+    success: true,
+    sessionExpiresAt: sess.expiresAt,
+    sessionTtlSec: getAdminSessionTtlSec_()
+  };
+}
+
 function logoutAdmin(token) {
-  if (token) {
-    CacheService.getScriptCache().remove('ADMIN_TOKEN_' + String(token));
+  var tok = (token && typeof token === 'object') ? token.token : token;
+  if (tok) {
+    CacheService.getScriptCache().remove('ADMIN_TOKEN_' + String(tok));
   }
   return { success: true };
 }
@@ -431,8 +458,15 @@ function changeAdminPin(payload) {
     saveHashedAdminPin_(newPin);
   }
 
+  // Hanguskan seluruh token sesi lama & terbitkan token rotasi baru
+  bumpAdminSessionEpoch_();
+  var rotated = createAdminSessionToken_('pin-rotate', getAdminUsername_());
+
   return {
     success: true,
+    token: rotated.token,
+    sessionExpiresAt: rotated.expiresAt,
+    sessionTtlSec: rotated.ttlSec,
     username: getAdminUsername_(),
     message: 'Kredensial Admin berhasil diperbarui.'
   };
@@ -912,10 +946,14 @@ function saveSystemSettings(payload) {
   }
 
   if (logoData) {
-    var isValidDataUri = logoData.indexOf('data:image/') === 0;
+    var isAllowedDataUri = (
+      logoData.indexOf('data:image/png;base64,') === 0 ||
+      logoData.indexOf('data:image/jpeg;base64,') === 0 ||
+      logoData.indexOf('data:image/webp;base64,') === 0
+    );
     var isValidHttps = logoData.indexOf('https://') === 0;
-    if (!isValidDataUri && !isValidHttps) {
-      throw new Error('Format logo harus berupa gambar unggahan atau URL https:// yang valid.');
+    if (!isAllowedDataUri && !isValidHttps) {
+      throw new Error('Format logo harus berupa gambar PNG/JPG/WEBP atau URL https:// yang valid.');
     }
     if (logoData.length > 48000) {
       throw new Error('Ukuran gambar logo terlalu besar. Gunakan gambar beresolusi lebih kecil.');
@@ -1117,6 +1155,21 @@ function parseFormRow_(row, schema) {
   };
 }
 
+function toPublicFormView_(form) {
+  if (!form) return null;
+  return {
+    formId: form.formId,
+    judul: form.judul,
+    kategori: form.kategori,
+    deskripsi: form.deskripsi,
+    status: form.status,
+    kolom: form.kolom,
+    dibuatPada: form.dibuatPada,
+    diperbaruiPada: form.diperbaruiPada,
+    batasWaktu: form.batasWaktu
+  };
+}
+
 function countFormSubmissions_(ss, rawSheetName) {
   var sheet = ss.getSheetByName(sanitizeSheetName_(rawSheetName));
   if (!sheet) return 0;
@@ -1305,7 +1358,7 @@ function validateFieldValue_(col, rawVal) {
       throw new Error('Kolom "' + col.label + '" harus berupa angka.');
     }
   } else if (col.tipe === 'signature') {
-    if (strVal.indexOf('data:image/') !== 0) {
+    if (strVal.indexOf('data:image/png;base64,') !== 0) {
       throw new Error('Format tanda tangan pada "' + col.label + '" tidak valid.');
     }
     if (strVal.length > 48000) {
@@ -1463,21 +1516,104 @@ function computeSha256Hex_(inputStr) {
   return hex;
 }
 
-function createAdminSessionToken_() {
+function getAdminSessionTtlSec_() {
+  return 300; // Maksimal 5 menit idle tanpa aktivitas Admin
+}
+
+function getAdminSessionEpoch_() {
+  return String(PropertiesService.getScriptProperties().getProperty('ADMIN_SESSION_EPOCH') || '1');
+}
+
+function bumpAdminSessionEpoch_() {
+  var nextEpoch = String((parseInt(getAdminSessionEpoch_(), 10) || 1) + 1);
+  PropertiesService.getScriptProperties().setProperty('ADMIN_SESSION_EPOCH', nextEpoch);
+  return nextEpoch;
+}
+
+function assertLoginNotRateLimited_() {
+  if (CacheService.getScriptCache().get('ADMIN_LOGIN_LOCK') === '1') {
+    throw new Error('Terlalu banyak percobaan login gagal. Silakan tunggu 5 menit sebelum mencoba lagi.');
+  }
+}
+
+function recordFailedLoginAttempt_() {
+  var cache = CacheService.getScriptCache();
+  var count = (parseInt(cache.get('ADMIN_LOGIN_FAILS') || '0', 10) || 0) + 1;
+  if (count >= 5) {
+    cache.put('ADMIN_LOGIN_LOCK', '1', 300);
+    cache.remove('ADMIN_LOGIN_FAILS');
+  } else {
+    cache.put('ADMIN_LOGIN_FAILS', String(count), 300);
+  }
+}
+
+function clearFailedLoginAttempts_() {
+  var cache = CacheService.getScriptCache();
+  cache.remove('ADMIN_LOGIN_FAILS');
+  cache.remove('ADMIN_LOGIN_LOCK');
+}
+
+function createAdminSessionToken_(authMethod, actorLabel) {
   var token = Utilities.getUuid();
-  CacheService.getScriptCache().put('ADMIN_TOKEN_' + token, '1', 7200);
-  return token;
+  var ttlSec = getAdminSessionTtlSec_();
+  var nowMs = new Date().getTime();
+  var expiresAt = nowMs + (ttlSec * 1000);
+  var payload = {
+    epoch: getAdminSessionEpoch_(),
+    user: String(actorLabel || ''),
+    method: String(authMethod || 'pin'),
+    issuedAt: nowMs,
+    lastActiveAt: nowMs,
+    expiresAt: expiresAt
+  };
+  CacheService.getScriptCache().put('ADMIN_TOKEN_' + token, JSON.stringify(payload), ttlSec);
+  return {
+    token: token,
+    expiresAt: expiresAt,
+    ttlSec: ttlSec
+  };
+}
+
+function getValidAdminSession_(token, refreshMode) {
+  if (!token) return null;
+  var cacheKey = 'ADMIN_TOKEN_' + String(token);
+  var cache = CacheService.getScriptCache();
+  var raw = cache.get(cacheKey);
+  if (!raw) return null;
+
+  var session = safeParseJson_(raw, null);
+  if (!session || typeof session !== 'object') return null;
+  if (String(session.epoch || '') !== getAdminSessionEpoch_()) return null;
+
+  var nowMs = new Date().getTime();
+  if (nowMs > Number(session.expiresAt || 0)) {
+    cache.remove(cacheKey);
+    return null;
+  }
+
+  if (refreshMode) {
+    var ttlSec = getAdminSessionTtlSec_();
+    var sinceLastRefresh = nowMs - Number(session.lastActiveAt || 0);
+    if (refreshMode === 'force' || sinceLastRefresh >= 20000) {
+      session.lastActiveAt = nowMs;
+      session.expiresAt = nowMs + (ttlSec * 1000);
+      cache.put(cacheKey, JSON.stringify(session), ttlSec);
+    }
+  }
+
+  return session;
 }
 
 function isValidAdminToken_(token) {
-  if (!token) return false;
-  return CacheService.getScriptCache().get('ADMIN_TOKEN_' + String(token)) === '1';
+  return Boolean(getValidAdminSession_(token, false));
 }
 
-function requireAdminToken_(token) {
-  if (!isValidAdminToken_(token)) {
-    throw new Error('Sesi Admin telah berakhir. Silakan login kembali dengan PIN Admin.');
+function requireAdminToken_(token, forceRefresh) {
+  var sess = getValidAdminSession_(token, forceRefresh ? 'force' : true);
+  if (!sess) {
+    throw new Error('Sesi Admin telah berakhir (batas 5 menit). Silakan login kembali.');
   }
+  return sess;
 }
 
 function getAdminGoogleEmailsList_() {

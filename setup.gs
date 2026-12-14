@@ -86,15 +86,28 @@ function setupDatabase() {
 }
 
 /**
+ * SAKELAR DARURAT EDITOR:
+ * Biarkan tetap false agar fungsi reset tidak bisa dipanggil dari console browser (google.script.run).
+ * Ubah ke true HANYA sementara di Apps Script Editor saat perlu reset darurat, lalu kembalikan ke false.
+ */
+var IZINKAN_AKSES_EDITOR_DARURAT_ = false;
+
+/**
  * Helper darurat jika Admin lupa Username atau PIN: jalankan fungsi ini di Apps Script Editor
- * untuk mereset akun Admin sehingga dapat dibuat ulang melalui modal Login Admin.
+ * setelah mengubah IZINKAN_AKSES_EDITOR_DARURAT_ menjadi true sementara.
  */
 function resetPinAdmin() {
+  if (IZINKAN_AKSES_EDITOR_DARURAT_ !== true) {
+    throw new Error('Fungsi reset darurat dikunci. Buka setup.gs di Apps Script Editor untuk mengaktifkan sementara.');
+  }
   var props = PropertiesService.getScriptProperties();
   props.deleteProperty('ADMIN_USERNAME');
   props.deleteProperty('ADMIN_PIN_HASH');
   props.deleteProperty('ADMIN_PIN_SALT');
-  Logger.log('Username & PIN Admin berhasil direset. Buka Web App (?admin=1 / klik logo 5x) untuk membuat akun Admin baru.');
+  if (typeof bumpAdminSessionEpoch_ === 'function') {
+    bumpAdminSessionEpoch_();
+  }
+  Logger.log('Username & PIN Admin berhasil direset. Kembalikan IZINKAN_AKSES_EDITOR_DARURAT_ ke false sekarang.');
   return { success: true, message: 'Username & PIN Admin direset.' };
 }
 
@@ -109,7 +122,7 @@ function resetAkunAdmin() {
 function otorisasiDrive() {
   var folder = getOrCreatePdfFolder_('Upload Formulir BAN PDM');
   Logger.log('Izin Google Drive aktif. Folder PDF: ' + folder.getName() + ' (' + folder.getId() + ')');
-  return { success: true, folderName: folder.getName(), folderId: folder.getId() };
+  return { success: true, folderName: folder.getName() };
 }
 
 /**
@@ -119,14 +132,17 @@ function otorisasiDrive() {
 function otorisasiLoginGoogle() {
   var resp = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', { muteHttpExceptions: true });
   Logger.log('Izin UrlFetchApp aktif untuk Login Google. HTTP status cek endpoint: ' + resp.getResponseCode());
-  return { success: true, status: resp.getResponseCode() };
+  return { success: true };
 }
 
 /**
- * Opsional: jalankan di Apps Script Editor untuk mengatur Google OAuth Client ID
- * dan daftar email Admin Google yang diizinkan (dipisahkan koma), serta memicu izin UrlFetchApp.
+ * Opsional: jalankan di Apps Script Editor (dengan IZINKAN_AKSES_EDITOR_DARURAT_ = true)
+ * atau panggil dengan adminToken yang valid.
  */
-function setupGoogleAdmin(clientId, allowedEmailsCsv) {
+function setupGoogleAdmin(clientId, allowedEmailsCsv, adminToken) {
+  if (IZINKAN_AKSES_EDITOR_DARURAT_ !== true) {
+    requireAdminToken_(adminToken);
+  }
   var ss = getActiveSpreadsheetSafe_();
   var schema = getAppSchema_();
   ensureSheetWithHeaders_(ss, schema.SHEETS.PENGATURAN, schema.HEADERS.PENGATURAN);

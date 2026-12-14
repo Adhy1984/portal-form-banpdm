@@ -2510,7 +2510,8 @@
           <h1 class="page-title">Panel Admin BAN PDM</h1>
           <p class="page-desc">Kelola formulir dinamis, bagikan QR Code, pantau rekap peserta, dan atur logo.</p>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <span id="adminSessionTimerBadge" title="Sesi Admin otomatis keluar setelah 5 menit tanpa aktivitas" style="background:rgba(255,253,247,0.94); color:#7C2D12; border:1px solid #E5CBA1; padding:5px 11px; border-radius:999px; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:5px; font-variant-numeric:tabular-nums;">Sesi: 05:00</span>
           <button type="button" class="btn btn-secondary btn-sm" id="btnAdminRefresh">
             <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             Refresh Data
@@ -2671,7 +2672,7 @@
                     <div style="display:flex; flex-direction:column; gap:6px;">
                       <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
                         Unggah File Logo (PNG/JPG)
-                        <input type="file" id="settingLogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none;">
+                        <input type="file" id="settingLogoFile" accept="image/png,image/jpeg,image/webp" style="display:none;">
                       </label>
                       <button type="button" class="btn btn-ghost btn-sm" id="btnResetDefaultLogo" style="justify-content:flex-start;">Pakai Logo Bawaan BAN PDM</button>
                     </div>
@@ -2911,6 +2912,9 @@
         brandClickTimer: null,
         serverOffsetMs: 0,
         countdownIntervalId: null,
+        adminLastActivityMs: 0,
+        adminLastPingMs: 0,
+        adminSessionIntervalId: null,
         confirmCallback: null,
         formQuery: { search: '', statusFilter: 'ALL', limit: 12, offset: 0 },
         rekapQuery: { formId: '', search: '', dateFrom: '', dateTo: '', limit: 15, offset: 0 }
@@ -3677,9 +3681,11 @@
               state.isUsernameConfigured = Boolean(res.isUsernameConfigured);
               if (res.username) state.adminUsername = res.username;
               if (res.isAuthenticated) {
+                startAdminSessionWatch();
                 switchView('admin');
                 loadAdminDashboard(false);
               } else {
+                stopAdminSessionWatch();
                 state.adminToken = '';
                 sessionStorage.removeItem('banpdm_admin_token');
                 openAuthModal();
@@ -3716,6 +3722,7 @@
             state.adminUsername = res.username || res.email || 'Admin';
             state.adminToken = res.token;
             sessionStorage.setItem('banpdm_admin_token', res.token);
+            startAdminSessionWatch();
             switchView('admin');
             loadAdminDashboard(true);
             showToast('Berhasil masuk dengan Google (' + (res.email || state.adminUsername) + ')!', 'success');
@@ -3895,6 +3902,7 @@
               state.adminUsername = res.username || username;
               state.adminToken = res.token;
               sessionStorage.setItem('banpdm_admin_token', res.token);
+              startAdminSessionWatch();
               switchView('admin');
               loadAdminDashboard(true);
               showToast('Akun Admin berhasil disiapkan!', 'success');
@@ -3921,6 +3929,7 @@
             state.adminUsername = res.username || username;
             state.adminToken = res.token;
             sessionStorage.setItem('banpdm_admin_token', res.token);
+            startAdminSessionWatch();
             switchView('admin');
             loadAdminDashboard(true);
             showToast('Selamat datang, ' + state.adminUsername + '!', 'success');
@@ -3995,10 +4004,103 @@
         );
       }
 
+      var ADMIN_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+
+      function updateAdminSessionBadge(remainingMs) {
+        var badge = document.getElementById('adminSessionTimerBadge');
+        if (!badge) return;
+        var totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+        var mins = Math.floor(totalSec / 60);
+        var secs = totalSec % 60;
+        badge.textContent = 'Sesi: ' + pad2(mins) + ':' + pad2(secs);
+        if (totalSec <= 60) {
+          badge.style.color = '#B91C1C';
+          badge.style.borderColor = '#FCA5A5';
+          badge.style.background = '#FEF2F2';
+        } else {
+          badge.style.color = '#7C2D12';
+          badge.style.borderColor = '#E5CBA1';
+          badge.style.background = 'rgba(255,253,247,0.94)';
+        }
+      }
+
+      function stopAdminSessionWatch() {
+        if (state.adminSessionIntervalId) {
+          clearInterval(state.adminSessionIntervalId);
+          state.adminSessionIntervalId = null;
+        }
+      }
+
+      function performAdminLogout(message, toLoginView) {
+        stopAdminSessionWatch();
+        var oldTok = state.adminToken;
+        state.adminToken = '';
+        sessionStorage.removeItem('banpdm_admin_token');
+        appCache.adminDashboard = null;
+        appCache.responsesByKey = {};
+        if (hasBackendAvailable() && oldTok) {
+          callGas('logoutAdmin', oldTok);
+        }
+        if (toLoginView) {
+          openAuthModal();
+        } else {
+          renderPublicList();
+          switchView('public');
+        }
+        if (message) {
+          showToast(message, toLoginView ? 'error' : 'success');
+        }
+      }
+
+      function startAdminSessionWatch() {
+        stopAdminSessionWatch();
+        if (!state.adminToken) return;
+        var now = Date.now();
+        state.adminLastActivityMs = now;
+        state.adminLastPingMs = now;
+        updateAdminSessionBadge(ADMIN_IDLE_TIMEOUT_MS);
+
+        state.adminSessionIntervalId = setInterval(function () {
+          if (!state.adminToken) {
+            stopAdminSessionWatch();
+            return;
+          }
+          var cur = Date.now();
+          var idleMs = cur - state.adminLastActivityMs;
+          var remainingMs = Math.max(0, ADMIN_IDLE_TIMEOUT_MS - idleMs);
+          updateAdminSessionBadge(remainingMs);
+
+          if (remainingMs <= 0) {
+            performAdminLogout('Sesi Admin berakhir otomatis setelah 5 menit tanpa aktivitas.', true);
+            return;
+          }
+
+          // Perpanjang token server maksimal 1x per 60 detik hanya jika Admin aktif dalam 55 detik terakhir
+          if (idleMs < 55000 && (cur - state.adminLastPingMs) >= 60000 && hasBackendAvailable()) {
+            state.adminLastPingMs = cur;
+            callGas('pingAdminSession', { token: state.adminToken }, function () {}, function (err) {
+              var msg = (err && err.message) ? err.message.toLowerCase() : '';
+              if (msg.indexOf('sesi admin') !== -1) {
+                performAdminLogout('Sesi Admin telah berakhir. Silakan login kembali.', true);
+              }
+            });
+          }
+        }, 1000);
+      }
+
+      function recordAdminActivity() {
+        if (!state.adminToken) return;
+        var now = Date.now();
+        if ((now - state.adminLastActivityMs) > 900) {
+          state.adminLastActivityMs = now;
+        }
+      }
+
       function handleAdminError(err) {
         var msg = (err && err.message) ? err.message : 'Terjadi kesalahan.';
         showToast(msg, 'error');
         if (msg.toLowerCase().indexOf('sesi admin') !== -1) {
+          stopAdminSessionWatch();
           state.adminToken = '';
           sessionStorage.removeItem('banpdm_admin_token');
           openAuthModal();
@@ -4663,8 +4765,12 @@
             }
 
             function csvCell(v) {
-              var s = String(v == null ? '' : v).replace(/"/g, '""');
-              return '"' + s + '"';
+              var s = String(v == null ? '' : v);
+              var firstCh = s.charAt(0);
+              if (firstCh === '=' || firstCh === '+' || firstCh === '-' || firstCh === '@') {
+                s = "'" + s;
+              }
+              return '"' + s.replace(/"/g, '""') + '"';
             }
 
             var headerLine = [csvCell('SubmisiId'), csvCell('WaktuIsi')];
@@ -4937,6 +5043,11 @@
           { token: state.adminToken, oldPin: oldPin, newPin: newPin, newUsername: newUsername },
           function (res) {
             setButtonBusy(btn, false, null, 'Simpan Username / PIN');
+            if (res && res.token) {
+              state.adminToken = res.token;
+              sessionStorage.setItem('banpdm_admin_token', res.token);
+              startAdminSessionWatch();
+            }
             if (res && res.username) {
               state.adminUsername = res.username;
               document.getElementById('currentAdminUserLabel').textContent = state.adminUsername;
@@ -5256,15 +5367,11 @@
       });
 
       document.getElementById('btnAdminLogout').addEventListener('click', function () {
-        var oldTok = state.adminToken;
-        state.adminToken = '';
-        sessionStorage.removeItem('banpdm_admin_token');
-        if (hasBackendAvailable() && oldTok) {
-          callGas('logoutAdmin', oldTok);
-        }
-        renderPublicList();
-        switchView('public');
-        showToast('Anda telah keluar dari Panel Admin.', 'success');
+        performAdminLogout('Anda telah keluar dari Panel Admin.', false);
+      });
+
+      ['click', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach(function (evtName) {
+        document.addEventListener(evtName, recordAdminActivity, { passive: true });
       });
 
       document.getElementById('btnNewForm').addEventListener('click', function () {
