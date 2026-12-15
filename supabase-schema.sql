@@ -131,10 +131,12 @@ REVOKE ALL ON TABLE
 FROM anon, authenticated;
 
 -- ============================================================================
--- SUPABASE STORAGE BUCKET UNTUK UPLOAD PDF (Maks. 5 MB)
+-- SUPABASE STORAGE BUCKET UNTUK UPLOAD PDF (Maks. 1 MB) & GAMBAR/FOTO (Maks. 300 KB)
 -- ============================================================================
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('form-pdfs', 'form-pdfs', true, 5242880, ARRAY['application/pdf'])
+VALUES
+  ('form-pdfs', 'form-pdfs', true, 1048576, ARRAY['application/pdf']),
+  ('form-images', 'form-images', true, 307200, ARRAY['image/jpeg', 'image/png', 'image/webp'])
 ON CONFLICT (id) DO UPDATE
 SET public = EXCLUDED.public,
     file_size_limit = EXCLUDED.file_size_limit,
@@ -149,6 +151,15 @@ BEGIN
     CREATE POLICY "Public Read Form PDFs"
       ON storage.objects FOR SELECT
       USING (bucket_id = 'form-pdfs');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'Public Read Form Images'
+  ) THEN
+    CREATE POLICY "Public Read Form Images"
+      ON storage.objects FOR SELECT
+      USING (bucket_id = 'form-images');
   END IF;
 END $$;
 

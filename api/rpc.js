@@ -10,6 +10,9 @@ const crypto = require('crypto');
 const TIMEZONE = 'Asia/Jakarta';
 const SESSION_TTL_SEC = 300; // Maksimal 5 menit idle tanpa aktivitas
 const PDF_BUCKET = 'form-pdfs';
+const IMAGE_BUCKET = 'form-images';
+const MAX_PDF_BYTES = 1 * 1024 * 1024;    // Maksimal 1 MB
+const MAX_IMAGE_BYTES = 300 * 1024;       // Maksimal 300 KB
 const ALLOWED_THEMES = ['ntt-sabana', 'ntt-komodo', 'ntt-kelimutu', 'ntt-malam-waerebo', 'ntt-tenun-laut'];
 
 /* ============================================================================
@@ -118,11 +121,11 @@ async function sbDelete(table, filterQuery) {
   return sbRest(table + '?' + filterQuery, { method: 'DELETE' });
 }
 
-async function createSignedStorageUploadUrl(objectPath) {
+async function createSignedStorageUploadUrl(bucket, objectPath) {
   const cfg = getSupabaseConfig();
   const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
   const resp = await fetch(
-    cfg.url + '/storage/v1/object/upload/sign/' + PDF_BUCKET + '/' + encodedPath,
+    cfg.url + '/storage/v1/object/upload/sign/' + bucket + '/' + encodedPath,
     {
       method: 'POST',
       headers: Object.assign(buildSupabaseAuthHeaders(cfg.key), { 'Content-Type': 'application/json' }),
@@ -131,26 +134,26 @@ async function createSignedStorageUploadUrl(objectPath) {
   );
   const data = await resp.json().catch(() => null);
   if (!resp.ok || !data || !data.url) {
-    throw new Error((data && data.message) ? data.message : 'Gagal membuat tautan unggah PDF ke Supabase Storage.');
+    throw new Error((data && data.message) ? data.message : 'Gagal membuat tautan unggah file ke Supabase Storage.');
   }
   const rel = String(data.url);
   const signedUploadUrl = rel.startsWith('http')
     ? rel
     : (rel.startsWith('/storage/v1') ? (cfg.url + rel) : (cfg.url + '/storage/v1' + (rel.startsWith('/') ? '' : '/') + rel));
-  const publicFileUrl = cfg.url + '/storage/v1/object/public/' + PDF_BUCKET + '/' + encodedPath;
+  const publicFileUrl = cfg.url + '/storage/v1/object/public/' + bucket + '/' + encodedPath;
   return { signedUploadUrl, publicFileUrl, objectPath };
 }
 
-async function uploadPdfBufferToStorage(objectPath, base64Data) {
+async function uploadBufferToStorage(bucket, objectPath, base64Data, contentType) {
   const cfg = getSupabaseConfig();
   const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
   const buffer = Buffer.from(base64Data, 'base64');
   const resp = await fetch(
-    cfg.url + '/storage/v1/object/' + PDF_BUCKET + '/' + encodedPath,
+    cfg.url + '/storage/v1/object/' + bucket + '/' + encodedPath,
     {
       method: 'POST',
       headers: Object.assign(buildSupabaseAuthHeaders(cfg.key), {
-        'Content-Type': 'application/pdf',
+        'Content-Type': contentType || 'application/octet-stream',
         'x-upsert': 'true'
       }),
       body: buffer
@@ -158,9 +161,32 @@ async function uploadPdfBufferToStorage(objectPath, base64Data) {
   );
   if (!resp.ok) {
     const errText = await resp.text().catch(() => '');
-    throw new Error('Gagal mengunggah PDF ke Supabase Storage: ' + (errText || resp.status));
+    throw new Error('Gagal mengunggah file ke Supabase Storage: ' + (errText || resp.status));
   }
-  return cfg.url + '/storage/v1/object/public/' + PDF_BUCKET + '/' + encodedPath;
+  return cfg.url + '/storage/v1/object/public/' + bucket + '/' + encodedPath;
+}
+
+async function deleteStorageFolder(bucket, folderPrefix) {
+  try {
+    const cfg = getSupabaseConfig();
+    const listResp = await fetch(cfg.url + '/storage/v1/object/list/' + bucket, {
+      method: 'POST',
+      headers: Object.assign(buildSupabaseAuthHeaders(cfg.key), { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ prefix: folderPrefix + '/', limit: 1000, offset: 0 })
+    });
+    if (!listResp.ok) return;
+    const files = await listResp.json().catch(() => []);
+    if (!Array.isArray(files) || !files.length) return;
+    const paths = files.filter((f) => f && f.name).map((f) => folderPrefix + '/' + f.name);
+    if (!paths.length) return;
+    await fetch(cfg.url + '/storage/v1/object/' + bucket, {
+      method: 'DELETE',
+      headers: Object.assign(buildSupabaseAuthHeaders(cfg.key), { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ prefixes: paths })
+    });
+  } catch (err) {
+    console.error('deleteStorageFolder error:', err && err.message ? err.message : err);
+  }
 }
 
 /* ============================================================================
@@ -196,7 +222,7 @@ function sanitizePlainText(val, maxLen) {
 }
 
 function normalizeFieldType(tipe) {
-  const allowed = ['text', 'textarea', 'number', 'date', 'email', 'tel', 'select', 'radio', 'checkbox', 'signature', 'pdf'];
+  const allowed = ['text', 'textarea', 'number', 'date', 'email', 'tel', 'select', 'radio', 'checkbox', 'signature', 'pdf', 'image'];
   const t = String(tipe || 'text').toLowerCase().trim();
   return allowed.includes(t) ? t : 'text';
 }
@@ -569,17 +595,35 @@ async function ensureDefaultSampleFormsIfEmpty() {
 }
 
 function validateFieldValue(col, rawVal) {
-  if (col.tipe === 'pdf') {
+  if (col.tipe === 'pdf' || col.tipe === 'image') {
+    const isImg = (col.tipe === 'image');
     const hasUrl = Boolean(rawVal && typeof rawVal === 'object' && rawVal.url && String(rawVal.url).startsWith('https://'));
     const hasDataUrl = Boolean(rawVal && typeof rawVal === 'object' && rawVal.dataUrl);
     if (col.wajib && !hasUrl && !hasDataUrl) {
-      throw new Error('File PDF pada kolom "' + col.label + '" wajib diunggah.');
+      throw new Error((isImg ? 'Foto/Gambar' : 'File PDF') + ' pada kolom "' + col.label + '" wajib diunggah.');
     }
     if (!hasUrl && !hasDataUrl) return;
     if (hasDataUrl) {
-      const pdfDataUrl = String(rawVal.dataUrl || '');
-      if (!pdfDataUrl.startsWith('data:application/pdf;base64,')) {
-        throw new Error('File pada "' + col.label + '" harus berformat PDF (.pdf).');
+      const dataUrl = String(rawVal.dataUrl || '');
+      const validPrefix = isImg
+        ? /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(dataUrl)
+        : dataUrl.startsWith('data:application/pdf;base64,');
+      if (!validPrefix) {
+        throw new Error(
+          isImg
+            ? 'File pada "' + col.label + '" harus berformat gambar JPG, PNG, atau WEBP.'
+            : 'File pada "' + col.label + '" harus berformat PDF (.pdf).'
+        );
+      }
+      const b64Part = dataUrl.slice(dataUrl.indexOf('base64,') + 7);
+      const byteLen = Buffer.byteLength(b64Part, 'base64');
+      const maxBytes = isImg ? MAX_IMAGE_BYTES : MAX_PDF_BYTES;
+      if (byteLen > maxBytes) {
+        throw new Error(
+          isImg
+            ? 'Ukuran gambar pada "' + col.label + '" melebihi batas maksimal 300 KB.'
+            : 'Ukuran file PDF pada "' + col.label + '" melebihi batas maksimal 1 MB.'
+        );
       }
     }
     return;
@@ -684,15 +728,18 @@ async function getPublicBootstrap(requestedFormId) {
   };
 }
 
-async function createPdfUploadUrl(payload) {
+async function createMediaUploadUrl(payload, mediaKind) {
+  const isImg = (mediaKind === 'image');
   if (!payload || typeof payload !== 'object') {
-    throw new Error('Permintaan unggah PDF tidak valid.');
+    throw new Error('Permintaan unggah file tidak valid.');
   }
   const formId = String(payload.formId || '').trim();
   const fileSize = Number(payload.fileSize || 0);
+  const maxBytes = isImg ? MAX_IMAGE_BYTES : MAX_PDF_BYTES;
+  const maxLabel = isImg ? '300 KB' : '1 MB';
   if (!formId) throw new Error('ID formulir wajib disertakan.');
-  if (fileSize <= 0 || fileSize > 5 * 1024 * 1024) {
-    throw new Error('Ukuran file PDF melebihi batas maksimal 5 MB.');
+  if (fileSize <= 0 || fileSize > maxBytes) {
+    throw new Error('Ukuran file ' + (isImg ? 'gambar' : 'PDF') + ' melebihi batas maksimal ' + maxLabel + '.');
   }
 
   const formRows = await sbSelect('master_form', 'select=form_id,status,batas_waktu&form_id=eq.' + encodeURIComponent(formId));
@@ -706,10 +753,18 @@ async function createPdfUploadUrl(payload) {
     throw new Error('Formulir ini sedang ditutup atau tidak aktif.');
   }
 
-  const rawName = sanitizePlainText(payload.fileName || 'dokumen.pdf', 80).replace(/[^A-Za-z0-9._-]/g, '_');
-  const finalName = rawName.toLowerCase().endsWith('.pdf') ? rawName : (rawName + '.pdf');
+  const fallbackName = isImg ? 'foto.jpg' : 'dokumen.pdf';
+  const rawName = sanitizePlainText(payload.fileName || fallbackName, 80).replace(/[^A-Za-z0-9._-]/g, '_');
+  let finalName = rawName;
+  if (isImg) {
+    if (!/\.(jpe?g|png|webp)$/i.test(finalName)) finalName += '.jpg';
+  } else if (!finalName.toLowerCase().endsWith('.pdf')) {
+    finalName += '.pdf';
+  }
+
+  const bucket = isImg ? IMAGE_BUCKET : PDF_BUCKET;
   const objectPath = formId.replace(/[^A-Za-z0-9-]/g, '') + '/' + crypto.randomUUID() + '-' + finalName;
-  const signed = await createSignedStorageUploadUrl(objectPath);
+  const signed = await createSignedStorageUploadUrl(bucket, objectPath);
 
   return {
     success: true,
@@ -717,6 +772,14 @@ async function createPdfUploadUrl(payload) {
     publicFileUrl: signed.publicFileUrl,
     fileName: finalName
   };
+}
+
+async function createPdfUploadUrl(payload) {
+  return createMediaUploadUrl(payload, 'pdf');
+}
+
+async function createImageUploadUrl(payload) {
+  return createMediaUploadUrl(payload, 'image');
 }
 
 async function submitFormResponse(payload) {
@@ -752,20 +815,31 @@ async function submitFormResponse(payload) {
   const storedAnswers = {};
   for (const field of form.kolom) {
     const inputVal = Object.prototype.hasOwnProperty.call(answers, field.id) ? answers[field.id] : '';
-    if (field.tipe === 'pdf') {
+    if (field.tipe === 'pdf' || field.tipe === 'image') {
+      const isImg = (field.tipe === 'image');
+      const targetBucket = isImg ? IMAGE_BUCKET : PDF_BUCKET;
       if (inputVal && typeof inputVal === 'object' && inputVal.url) {
-        const expectedPrefix = getSupabaseConfig().url + '/storage/v1/object/public/' + PDF_BUCKET + '/';
+        const expectedPrefix = getSupabaseConfig().url + '/storage/v1/object/public/' + targetBucket + '/';
         const cleanUrl = String(inputVal.url).trim();
         if (!cleanUrl.startsWith(expectedPrefix)) {
-          throw new Error('Tautan file PDF tidak berasal dari penyimpanan resmi aplikasi.');
+          throw new Error('Tautan ' + (isImg ? 'gambar' : 'file PDF') + ' tidak berasal dari penyimpanan resmi aplikasi.');
         }
         storedAnswers[field.id] = cleanUrl;
       } else if (inputVal && typeof inputVal === 'object' && inputVal.dataUrl) {
-        const b64 = String(inputVal.dataUrl).slice('data:application/pdf;base64,'.length);
-        const rawName = sanitizePlainText(inputVal.fileName || 'dokumen.pdf', 80).replace(/[^A-Za-z0-9._-]/g, '_');
-        const fname = rawName.toLowerCase().endsWith('.pdf') ? rawName : (rawName + '.pdf');
+        const rawDataUrl = String(inputVal.dataUrl);
+        const commaIdx = rawDataUrl.indexOf('base64,');
+        const mimeMatch = rawDataUrl.match(/^data:([^;]+);base64,/i);
+        const mime = mimeMatch ? mimeMatch[1].toLowerCase() : (isImg ? 'image/jpeg' : 'application/pdf');
+        const b64 = commaIdx !== -1 ? rawDataUrl.slice(commaIdx + 7) : '';
+        const rawName = sanitizePlainText(inputVal.fileName || (isImg ? 'foto.jpg' : 'dokumen.pdf'), 80).replace(/[^A-Za-z0-9._-]/g, '_');
+        let fname = rawName;
+        if (isImg) {
+          if (!/\.(jpe?g|png|webp)$/i.test(fname)) fname += '.jpg';
+        } else if (!fname.toLowerCase().endsWith('.pdf')) {
+          fname += '.pdf';
+        }
         const objPath = form.formId + '/' + crypto.randomUUID() + '-' + fname;
-        storedAnswers[field.id] = await uploadPdfBufferToStorage(objPath, b64);
+        storedAnswers[field.id] = await uploadBufferToStorage(targetBucket, objPath, b64, mime);
       } else {
         storedAnswers[field.id] = '';
       }
@@ -1322,6 +1396,28 @@ async function toggleFormStatus(payload) {
   return { success: true, formId, status: newStatus };
 }
 
+async function deleteForm(payload) {
+  const sess = await requireAdminToken(payload && payload.token, false, 'Admin');
+  const formId = String((payload && payload.formId) || '').trim();
+  if (!formId) throw new Error('Form ID diperlukan.');
+
+  const found = await sbSelect('master_form', 'select=form_id,judul&form_id=eq.' + encodeURIComponent(formId));
+  if (!found || !found.length) throw new Error('Data formulir tidak ditemukan.');
+  const judul = found[0].judul || formId;
+
+  const cleanFolder = formId.replace(/[^A-Za-z0-9-]/g, '');
+  if (cleanFolder) {
+    await Promise.all([
+      deleteStorageFolder(PDF_BUCKET, cleanFolder),
+      deleteStorageFolder(IMAGE_BUCKET, cleanFolder)
+    ]);
+  }
+
+  await sbDelete('master_form', 'form_id=eq.' + encodeURIComponent(formId));
+  await appendActivityLog(sess.user || '-', 'Admin', 'Hapus Formulir', formId, 'Menghapus formulir "' + judul + '" beserta seluruh respon terkait');
+  return { success: true, formId, judul };
+}
+
 async function queryResponsesFiltered(form, searchLower, dateFrom, dateTo) {
   const rawRows = await sbSelectAll(
     'respon_form',
@@ -1659,6 +1755,7 @@ async function getActivityLogs(payload) {
 const ACTION_HANDLERS = {
   getPublicBootstrap,
   createPdfUploadUrl,
+  createImageUploadUrl,
   submitFormResponse,
   checkAdminAuthStatus,
   setupInitialAdminPin,
@@ -1670,6 +1767,7 @@ const ACTION_HANDLERS = {
   getAdminDashboardData,
   saveFormConfig,
   toggleFormStatus,
+  deleteForm,
   getFormResponses,
   exportFormResponsesAll,
   deleteFormResponse,

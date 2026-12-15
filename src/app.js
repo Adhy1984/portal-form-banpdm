@@ -66,6 +66,8 @@
     activeShareForm: null,
     signaturePads: {},
     pdfFiles: {},
+    imageFiles: {},
+    compressingCount: 0,
     brandClickCount: 0,
     brandClickTimer: null,
     serverOffsetMs: 0,
@@ -355,9 +357,274 @@
       radio: 'Pilihan Tunggal',
       checkbox: 'Kotak Centang',
       signature: 'Tanda Tangan Digital',
-      pdf: 'Upload File PDF'
+      pdf: 'Upload File PDF',
+      image: 'Upload Gambar / Foto'
     };
     return map[tipe] || 'Teks';
+  }
+
+  var MAX_PDF_BYTES = 1 * 1024 * 1024;
+  var MAX_IMAGE_BYTES = 300 * 1024;
+  var externalScriptPromises = {};
+
+  function formatBytesLabel(bytes) {
+    var b = Number(bytes) || 0;
+    if (b >= 1024 * 1024) {
+      return (b / (1024 * 1024)).toFixed(2).replace(/\.00$/, '') + ' MB';
+    }
+    return Math.max(1, Math.round(b / 1024)) + ' KB';
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function (ev) { resolve(ev.target.result); };
+      reader.onerror = function () { reject(new Error('Gagal membaca file di browser.')); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function loadExternalScriptOnce(url) {
+    if (externalScriptPromises[url]) return externalScriptPromises[url];
+    externalScriptPromises[url] = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = url;
+      script.async = true;
+      script.onload = function () { resolve(); };
+      script.onerror = function () {
+        delete externalScriptPromises[url];
+        reject(new Error('Gagal memuat pustaka kompresi dari CDN. Periksa koneksi internet Anda.'));
+      };
+      document.head.appendChild(script);
+    });
+    return externalScriptPromises[url];
+  }
+
+  function ensurePdfCompressionLibs() {
+    var tasks = [];
+    if (!window.PDFLib) {
+      tasks.push(loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'));
+    }
+    if (!window.pdfjsLib) {
+      tasks.push(
+        loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js').then(function () {
+          if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          }
+        })
+      );
+    }
+    return Promise.all(tasks);
+  }
+
+  function compressImageClientSide(file) {
+    var validMime = /^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '');
+    if (file.size <= MAX_IMAGE_BYTES && validMime) {
+      return blobToDataUrl(file).then(function (dataUrl) {
+        return {
+          rawFile: file,
+          dataUrl: dataUrl,
+          fileName: file.name || 'foto.jpg',
+          originalSize: file.size,
+          finalSize: file.size,
+          wasCompressed: false
+        };
+      });
+    }
+
+    return new Promise(function (resolve, reject) {
+      var objUrl = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(objUrl);
+        var presets = [
+          { maxDim: 1600, quality: 0.82 },
+          { maxDim: 1280, quality: 0.72 },
+          { maxDim: 1024, quality: 0.62 },
+          { maxDim: 840, quality: 0.52 },
+          { maxDim: 680, quality: 0.42 },
+          { maxDim: 540, quality: 0.34 }
+        ];
+        var canvas = document.createElement('canvas');
+        var ctx = canvas.getContext('2d');
+        var idx = 0;
+
+        function tryNextPreset() {
+          if (idx >= presets.length) {
+            canvas.width = 0;
+            canvas.height = 0;
+            reject(new Error('Ukuran gambar masih melebihi 300 KB setelah dikompresi otomatis. Gunakan gambar yang lebih kecil.'));
+            return;
+          }
+          var p = presets[idx++];
+          var w = img.naturalWidth || img.width || 1000;
+          var h = img.naturalHeight || img.height || 1000;
+          var ratio = Math.min(1, p.maxDim / Math.max(w, h));
+          var tw = Math.max(1, Math.round(w * ratio));
+          var th = Math.max(1, Math.round(h * ratio));
+          canvas.width = tw;
+          canvas.height = th;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, tw, th);
+          ctx.drawImage(img, 0, 0, tw, th);
+
+          canvas.toBlob(function (blob) {
+            if (!blob) {
+              tryNextPreset();
+              return;
+            }
+            if (blob.size <= MAX_IMAGE_BYTES) {
+              canvas.width = 0;
+              canvas.height = 0;
+              var baseName = String(file.name || 'foto').replace(/\.[^.]+$/, '');
+              var finalFile = new File([blob], baseName + '.jpg', { type: 'image/jpeg' });
+              blobToDataUrl(finalFile).then(function (dataUrl) {
+                resolve({
+                  rawFile: finalFile,
+                  dataUrl: dataUrl,
+                  fileName: finalFile.name,
+                  originalSize: file.size,
+                  finalSize: finalFile.size,
+                  wasCompressed: true
+                });
+              }, reject);
+            } else {
+              tryNextPreset();
+            }
+          }, 'image/jpeg', p.quality);
+        }
+        tryNextPreset();
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error('Gagal memproses file gambar di browser.'));
+      };
+      img.src = objUrl;
+    });
+  }
+
+  function compressPdfClientSide(file, onProgress) {
+    if (file.size <= MAX_PDF_BYTES) {
+      return blobToDataUrl(file).then(function (dataUrl) {
+        return {
+          rawFile: file,
+          dataUrl: dataUrl,
+          fileName: file.name || 'dokumen.pdf',
+          originalSize: file.size,
+          finalSize: file.size,
+          wasCompressed: false
+        };
+      });
+    }
+
+    var origBuffer;
+    return file.arrayBuffer().then(function (buf) {
+      origBuffer = buf;
+      if (onProgress) onProgress('Menyiapkan kompresi PDF di browser...');
+      return ensurePdfCompressionLibs();
+    }).then(function () {
+      if (onProgress) onProgress('Mengoptimalkan struktur PDF...');
+      return window.PDFLib.PDFDocument.load(origBuffer.slice(0));
+    }).then(function (srcDoc) {
+      return srcDoc.save({ useObjectStreams: true });
+    }).then(function (repackBytes) {
+      if (repackBytes && repackBytes.byteLength <= MAX_PDF_BYTES) {
+        var outFile = new File([repackBytes], file.name || 'dokumen.pdf', { type: 'application/pdf' });
+        return blobToDataUrl(outFile).then(function (dataUrl) {
+          return {
+            rawFile: outFile,
+            dataUrl: dataUrl,
+            fileName: outFile.name,
+            originalSize: file.size,
+            finalSize: outFile.size,
+            wasCompressed: true
+          };
+        });
+      }
+
+      // Tahap 2: Kompresi adaptif halaman PDF via PDF.js + Canvas + PDFLib
+      return window.pdfjsLib.getDocument({ data: origBuffer.slice(0) }).promise.then(function (pdfDoc) {
+        var numPages = pdfDoc.numPages || 1;
+        var tiers = [
+          { scale: 1.35, quality: 0.72 },
+          { scale: 1.12, quality: 0.58 },
+          { scale: 0.92, quality: 0.45 },
+          { scale: 0.75, quality: 0.34 }
+        ];
+        var canvas = document.createElement('canvas');
+        var ctx = canvas.getContext('2d');
+
+        function runTier(tierIdx) {
+          if (tierIdx >= tiers.length) {
+            canvas.width = 0;
+            canvas.height = 0;
+            if (pdfDoc && pdfDoc.destroy) { try { pdfDoc.destroy(); } catch (e) {} }
+            throw new Error('Ukuran PDF masih melebihi 1 MB setelah dikompresi otomatis. Kurangi jumlah halaman atau kecilkan file terlebih dahulu.');
+          }
+          var tier = tiers[tierIdx];
+          return window.PDFLib.PDFDocument.create().then(function (outPdf) {
+            var pageNum = 1;
+            function processNextPage() {
+              if (pageNum > numPages) {
+                return outPdf.save({ useObjectStreams: true }).then(function (outBytes) {
+                  if (outBytes.byteLength <= MAX_PDF_BYTES) {
+                    canvas.width = 0;
+                    canvas.height = 0;
+                    if (pdfDoc && pdfDoc.destroy) { try { pdfDoc.destroy(); } catch (e) {} }
+                    var compressedFile = new File([outBytes], file.name || 'dokumen.pdf', { type: 'application/pdf' });
+                    return blobToDataUrl(compressedFile).then(function (dataUrl) {
+                      return {
+                        rawFile: compressedFile,
+                        dataUrl: dataUrl,
+                        fileName: compressedFile.name,
+                        originalSize: file.size,
+                        finalSize: compressedFile.size,
+                        wasCompressed: true
+                      };
+                    });
+                  }
+                  return runTier(tierIdx + 1);
+                });
+              }
+              if (onProgress) {
+                onProgress('Mengompresi PDF (hal. ' + pageNum + '/' + numPages + ', tahap ' + (tierIdx + 1) + ')...');
+              }
+              var curPageIdx = pageNum++;
+              return pdfDoc.getPage(curPageIdx).then(function (page) {
+                var baseVp = page.getViewport({ scale: 1 });
+                var renderVp = page.getViewport({ scale: tier.scale });
+                canvas.width = Math.max(1, Math.floor(renderVp.width));
+                canvas.height = Math.max(1, Math.floor(renderVp.height));
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                return page.render({ canvasContext: ctx, viewport: renderVp }).promise.then(function () {
+                  return new Promise(function (resBlob) {
+                    canvas.toBlob(resBlob, 'image/jpeg', tier.quality);
+                  });
+                }).then(function (jpegBlob) {
+                  return jpegBlob.arrayBuffer();
+                }).then(function (jpegBuf) {
+                  return outPdf.embedJpg(jpegBuf);
+                }).then(function (embeddedJpg) {
+                  var newPage = outPdf.addPage([baseVp.width, baseVp.height]);
+                  newPage.drawImage(embeddedJpg, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
+                  return processNextPage();
+                });
+              });
+            }
+            return processNextPage();
+          });
+        }
+
+        return runTier(0);
+      });
+    }, function (err) {
+      var msg = (err && err.message) ? err.message : '';
+      if (msg.indexOf('encrypted') !== -1 || msg.indexOf('password') !== -1) {
+        throw new Error('File PDF terkunci password tidak dapat dikompresi otomatis. Gunakan PDF tanpa password atau di bawah 1 MB.');
+      }
+      throw err;
+    });
   }
 
   /* ======================================================================
@@ -608,6 +875,8 @@
     state.selectedPublicForm = form;
     state.signaturePads = {};
     state.pdfFiles = {};
+    state.imageFiles = {};
+    state.compressingCount = 0;
 
     document.getElementById('publicListPane').classList.add('hidden');
     document.getElementById('publicSuccessPane').classList.add('hidden');
@@ -680,7 +949,7 @@
       } else if (col.tipe === 'pdf') {
         html += '<div class="pdf-upload-box">' +
           '<div style="min-width:0; flex:1;">' +
-            '<div id="pdf_name_' + escHtml(col.id) + '" style="font-size:13px; color:var(--text-muted);">Belum ada file PDF dipilih (Maks. 5 MB).</div>' +
+            '<div id="pdf_name_' + escHtml(col.id) + '" style="font-size:13px; color:var(--text-muted);">Belum ada file PDF dipilih (Maks. 1 MB — dikompresi otomatis jika lebih).</div>' +
           '</div>' +
           '<div style="display:flex; gap:6px; align-items:center;">' +
             '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">' +
@@ -688,6 +957,20 @@
               '<input type="file" accept="application/pdf,.pdf" data-pdf-field="' + escHtml(col.id) + '" style="display:none;">' +
             '</label>' +
             '<button type="button" class="btn btn-ghost btn-sm hidden" id="pdf_clear_' + escHtml(col.id) + '" data-clear-pdf="' + escHtml(col.id) + '">Hapus</button>' +
+          '</div>' +
+        '</div>';
+      } else if (col.tipe === 'image') {
+        html += '<div class="pdf-upload-box">' +
+          '<div style="min-width:0; flex:1;">' +
+            '<div id="img_name_' + escHtml(col.id) + '" style="font-size:13px; color:var(--text-muted);">Belum ada gambar/foto dipilih (Maks. 300 KB — dikompresi otomatis jika lebih).</div>' +
+            '<img id="img_preview_' + escHtml(col.id) + '" class="img-upload-preview hidden" src="" alt="Pratinjau Gambar">' +
+          '</div>' +
+          '<div style="display:flex; gap:6px; align-items:center;">' +
+            '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">' +
+              'Pilih Gambar / Foto' +
+              '<input type="file" accept="image/jpeg,image/png,image/webp" data-img-field="' + escHtml(col.id) + '" style="display:none;">' +
+            '</label>' +
+            '<button type="button" class="btn btn-ghost btn-sm hidden" id="img_clear_' + escHtml(col.id) + '" data-clear-img="' + escHtml(col.id) + '">Hapus</button>' +
           '</div>' +
         '</div>';
       } else {
@@ -798,6 +1081,11 @@
     var form = state.selectedPublicForm;
     if (!form) return;
 
+    if (state.compressingCount > 0) {
+      showToast('Proses kompresi file masih berjalan. Mohon tunggu sebentar.', 'error');
+      return;
+    }
+
     var fields = form.kolom || [];
     var answers = {};
 
@@ -820,12 +1108,14 @@
         val = pad ? pad.exportDataUrl() : '';
       } else if (col.tipe === 'pdf') {
         val = state.pdfFiles[col.id] || '';
+      } else if (col.tipe === 'image') {
+        val = state.imageFiles[col.id] || '';
       } else {
         var inputEl = document.getElementById('pub_fld_' + col.id);
         val = inputEl ? String(inputEl.value || '').trim() : '';
       }
 
-      var emptyCheck = (col.tipe === 'pdf')
+      var emptyCheck = (col.tipe === 'pdf' || col.tipe === 'image')
         ? !(val && val.dataUrl)
         : (Array.isArray(val) ? (val.length === 0) : !String(val).trim());
       if (col.wajib && emptyCheck) {
@@ -870,44 +1160,46 @@
       );
     }
 
-    // Jika di Vercel/Supabase dan ada file PDF, unggah biner PDF langsung ke Supabase Storage via Signed URL
+    // Jika di Vercel/Supabase dan ada file PDF atau Gambar, unggah biner langsung ke Supabase Storage via Signed URL
     if (!hasGasBackend()) {
-      var pdfQueue = [];
+      var mediaQueue = [];
       for (var pf = 0; pf < fields.length; pf++) {
         var pCol = fields[pf];
-        if (pCol.tipe === 'pdf' && answers[pCol.id] && answers[pCol.id].rawFile) {
-          pdfQueue.push({ colId: pCol.id, fileObj: answers[pCol.id] });
+        if ((pCol.tipe === 'pdf' || pCol.tipe === 'image') && answers[pCol.id] && answers[pCol.id].rawFile) {
+          mediaQueue.push({ colId: pCol.id, tipe: pCol.tipe, fileObj: answers[pCol.id] });
         }
       }
-      if (pdfQueue.length > 0) {
+      if (mediaQueue.length > 0) {
         var uploadIdx = 0;
-        function uploadNextPdf() {
-          if (uploadIdx >= pdfQueue.length) {
+        function uploadNextMedia() {
+          if (uploadIdx >= mediaQueue.length) {
             finalizeSubmit();
             return;
           }
-          var curItem = pdfQueue[uploadIdx];
+          var curItem = mediaQueue[uploadIdx];
           var fObj = curItem.fileObj;
+          var signAction = curItem.tipe === 'image' ? 'createImageUploadUrl' : 'createPdfUploadUrl';
+          var mimeType = curItem.tipe === 'image' ? (fObj.rawFile.type || 'image/jpeg') : 'application/pdf';
           callGas(
-            'createPdfUploadUrl',
+            signAction,
             { formId: form.formId, fileName: fObj.fileName, fileSize: fObj.rawFile.size },
             function (signRes) {
               fetch(signRes.signedUploadUrl, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/pdf' },
+                headers: { 'Content-Type': mimeType },
                 body: fObj.rawFile
               })
                 .then(function (upResp) {
                   if (!upResp.ok) {
-                    throw new Error('Gagal mengunggah file PDF ke Supabase Storage (HTTP ' + upResp.status + ').');
+                    throw new Error('Gagal mengunggah file ke Supabase Storage (HTTP ' + upResp.status + ').');
                   }
                   answers[curItem.colId] = { url: signRes.publicFileUrl, fileName: signRes.fileName };
                   uploadIdx++;
-                  uploadNextPdf();
+                  uploadNextMedia();
                 })
                 .catch(function (upErr) {
                   setButtonBusy(btn, false);
-                  showToast((upErr && upErr.message) ? upErr.message : 'Upload PDF gagal.', 'error');
+                  showToast((upErr && upErr.message) ? upErr.message : 'Upload file gagal.', 'error');
                 });
             },
             function (signErr) {
@@ -916,7 +1208,7 @@
             }
           );
         }
-        uploadNextPdf();
+        uploadNextMedia();
         return;
       }
     }
@@ -1542,6 +1834,7 @@
     if (!forms.length) {
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada formulir yang sesuai filter.</td></tr>';
     } else {
+      var isAdminRole = (state.adminRole || 'Admin') === 'Admin';
       var rowsHtml = '';
       for (var i = 0; i < forms.length; i++) {
         var f = forms[i];
@@ -1549,6 +1842,9 @@
         var toggleLabel = (f.status === 'Aktif') ? 'Nonaktifkan' : 'Aktifkan';
         var timerInfoHtml = f.batasWaktu
           ? '<div style="font-size:11.5px; color:#9A3412; margin-top:2px;">Timer: ' + escHtml(formatReadableDeadline(f.batasWaktu)) + '</div>'
+          : '';
+        var deleteFormBtnHtml = isAdminRole
+          ? '<button type="button" class="btn btn-danger btn-sm" data-form-action="delete" data-id="' + escHtml(f.formId) + '">Hapus</button>'
           : '';
         rowsHtml += '<tr>' +
           '<td><div style="font-weight:700; color:var(--text-main);">' + escHtml(f.judul) + '</div><div style="font-size:12px; color:var(--text-light);">' + escHtml(f.formId) + ' &bull; Tab: ' + escHtml(f.namaSheetRespon) + '</div>' + timerInfoHtml + '</td>' +
@@ -1561,6 +1857,7 @@
             '<button type="button" class="btn btn-secondary btn-sm" data-form-action="edit" data-id="' + escHtml(f.formId) + '">Edit Kolom</button>' +
             '<button type="button" class="btn btn-secondary btn-sm" data-form-action="rekap" data-id="' + escHtml(f.formId) + '">Rekap</button>' +
             '<button type="button" class="btn btn-ghost btn-sm" data-form-action="toggle" data-id="' + escHtml(f.formId) + '">' + toggleLabel + '</button>' +
+            deleteFormBtnHtml +
           '</div></td>' +
         '</tr>';
       }
@@ -1795,7 +2092,7 @@
       return;
     }
 
-    var types = ['text', 'textarea', 'number', 'date', 'email', 'tel', 'select', 'radio', 'checkbox', 'signature', 'pdf'];
+    var types = ['text', 'textarea', 'number', 'date', 'email', 'tel', 'select', 'radio', 'checkbox', 'signature', 'pdf', 'image'];
     var html = '';
 
     for (var i = 0; i < fields.length; i++) {
@@ -1805,6 +2102,15 @@
       for (var t = 0; t < types.length; t++) {
         var tp = types[t];
         typeOptsHtml += '<option value="' + tp + '"' + (f.tipe === tp ? ' selected' : '') + '>' + escHtml(getFieldTypeLabel(tp)) + '</option>';
+      }
+
+      var specialHelpText = '';
+      if (f.tipe === 'pdf') {
+        specialHelpText = 'Peserta mengunggah dokumen PDF (maks. 1 MB, dikompresi otomatis di browser), tersimpan ke Supabase.';
+      } else if (f.tipe === 'image') {
+        specialHelpText = 'Peserta mengunggah gambar/foto JPG/PNG/WEBP (maks. 300 KB, dikompresi otomatis di browser), tersimpan ke Supabase.';
+      } else {
+        specialHelpText = 'Menampilkan area tanda tangan digital di layar peserta.';
       }
 
       html += '<div class="builder-col-card" data-idx="' + i + '">' +
@@ -1829,9 +2135,9 @@
           '</label>' +
           (needsOpsi
             ? '<input type="text" class="input-control" data-bf="opsi" value="' + escHtml((f.opsi || []).join(', ')) + '" placeholder="Pilihan dipisah koma (misal: Hadir, Izin, Sakit)" style="flex:1; min-width:200px; padding:7px 10px; font-size:13px;">'
-            : (f.tipe !== 'signature' && f.tipe !== 'pdf'
+            : (f.tipe !== 'signature' && f.tipe !== 'pdf' && f.tipe !== 'image'
                 ? '<input type="text" class="input-control" data-bf="placeholder" value="' + escHtml(f.placeholder || '') + '" placeholder="Teks petunjuk pengisian (opsional)" style="flex:1; min-width:200px; padding:7px 10px; font-size:13px;">'
-                : '<span style="font-size:12px; color:var(--text-muted);">' + (f.tipe === 'pdf' ? 'Peserta mengunggah dokumen PDF (maks. 5 MB), otomatis tersimpan ke Google Drive.' : 'Menampilkan area tanda tangan digital di layar peserta.') + '</span>'
+                : '<span style="font-size:12px; color:var(--text-muted);">' + specialHelpText + '</span>'
               )
           ) +
         '</div>' +
@@ -1944,6 +2250,42 @@
         appCache.adminDashboard = null;
         loadAdminDashboard(true);
         handleAdminError(err);
+      }
+    );
+  }
+
+  function handleDeleteForm(formObj) {
+    if ((state.adminRole || 'Admin') !== 'Admin') {
+      showToast('Hanya Admin yang dapat menghapus formulir.', 'error');
+      return;
+    }
+    askConfirm(
+      'Hapus Formulir Permanen',
+      'Yakin ingin menghapus formulir "' + formObj.judul + '" (' + formObj.formId + ')? Seluruh data respon peserta dan file lampiran di formulir ini akan terhapus permanen.',
+      function () {
+        setGlobalDataLoading(true, 'Menghapus formulir...');
+        callGas(
+          'deleteForm',
+          { token: state.adminToken, formId: formObj.formId },
+          function () {
+            setGlobalDataLoading(false);
+            appCache.adminDashboard = null;
+            appCache.publicForms = null;
+            appCache.responsesByKey = {};
+            if (state.rekapQuery.formId === formObj.formId) {
+              state.rekapQuery.formId = '';
+              var rSel = document.getElementById('rekapFormSelect');
+              if (rSel) rSel.value = '';
+            }
+            loadAdminDashboard(true);
+            refreshPublicFormsCache();
+            showToast('Formulir "' + formObj.judul + '" berhasil dihapus permanen.', 'success');
+          },
+          function (err) {
+            setGlobalDataLoading(false);
+            handleAdminError(err);
+          }
+        );
       }
     );
   }
@@ -2080,6 +2422,8 @@
             tbodyHtml += '<td><img class="sig-thumb" src="' + escHtml(val) + '" alt="TTD" data-preview-sig="' + escHtml(item.submisiId) + '" data-col-id="' + escHtml(colDef.id) + '"></td>';
           } else if (colDef.tipe === 'pdf' && val && val.indexOf('https://') === 0) {
             tbodyHtml += '<td><a class="btn btn-secondary btn-sm" href="' + escHtml(val) + '" target="_blank" rel="noopener noreferrer">Buka PDF</a></td>';
+          } else if (colDef.tipe === 'image' && val && (val.indexOf('https://') === 0 || val.indexOf('data:image/') === 0)) {
+            tbodyHtml += '<td><a href="' + escHtml(val) + '" target="_blank" rel="noopener noreferrer" title="Klik untuk melihat foto ukuran penuh"><img class="sig-thumb" src="' + escHtml(val) + '" alt="Foto" style="object-fit:cover;"></a></td>';
           } else {
             tbodyHtml += '<td>' + (val ? escHtml(val) : '<span style="color:var(--text-light);">-</span>') + '</td>';
           }
@@ -2290,6 +2634,8 @@
             var val = (item.values && item.values[colDef.id]) ? item.values[colDef.id] : '';
             if (colDef.tipe === 'signature' && val && val.indexOf('data:image/') === 0) {
               html += '<td><img class="print-sig-img" src="' + escHtml(val) + '" alt="TTD"></td>';
+            } else if (colDef.tipe === 'image' && val && (val.indexOf('https://') === 0 || val.indexOf('data:image/') === 0)) {
+              html += '<td><img class="print-sig-img" src="' + escHtml(val) + '" alt="Foto"></td>';
             } else {
               html += '<td>' + escHtml(val || '-') + '</td>';
             }
@@ -2720,8 +3066,26 @@
       var fileInp = document.querySelector('[data-pdf-field="' + pdfFldId + '"]');
       if (fileInp) fileInp.value = '';
       var nameEl = document.getElementById('pdf_name_' + pdfFldId);
-      if (nameEl) nameEl.textContent = 'Belum ada file PDF dipilih (Maks. 5 MB).';
+      if (nameEl) nameEl.textContent = 'Belum ada file PDF dipilih (Maks. 1 MB — dikompresi otomatis jika lebih).';
       clearPdfBtn.classList.add('hidden');
+      return;
+    }
+
+    // Clear selected Image file
+    var clearImgBtn = e.target.closest('[data-clear-img]');
+    if (clearImgBtn) {
+      var imgFldId = clearImgBtn.getAttribute('data-clear-img');
+      delete state.imageFiles[imgFldId];
+      var imgInp = document.querySelector('[data-img-field="' + imgFldId + '"]');
+      if (imgInp) imgInp.value = '';
+      var imgNameEl = document.getElementById('img_name_' + imgFldId);
+      if (imgNameEl) imgNameEl.textContent = 'Belum ada gambar/foto dipilih (Maks. 300 KB — dikompresi otomatis jika lebih).';
+      var imgPrevEl = document.getElementById('img_preview_' + imgFldId);
+      if (imgPrevEl) {
+        imgPrevEl.src = '';
+        imgPrevEl.classList.add('hidden');
+      }
+      clearImgBtn.classList.add('hidden');
       return;
     }
 
@@ -2791,6 +3155,8 @@
         openShareModal(formObj);
       } else if (action === 'toggle') {
         handleToggleFormStatus(id);
+      } else if (action === 'delete' && formObj) {
+        handleDeleteForm(formObj);
       } else if (action === 'rekap') {
         state.rekapQuery.formId = id;
         state.rekapQuery.offset = 0;
@@ -2838,50 +3204,119 @@
     }
   });
 
-  // Handler pilih file PDF pada formulir publik
+  // Handler pilih file PDF atau Gambar/Foto (dengan kompresi otomatis di browser pengguna)
   document.getElementById('dynamicFieldsContainer').addEventListener('change', function (e) {
     var inp = e.target;
-    if (!inp || !inp.getAttribute || !inp.getAttribute('data-pdf-field')) return;
-    var fldId = inp.getAttribute('data-pdf-field');
+    if (!inp || !inp.getAttribute) return;
+
+    var pdfFldId = inp.getAttribute('data-pdf-field');
+    var imgFldId = inp.getAttribute('data-img-field');
+    if (!pdfFldId && !imgFldId) return;
+
     var file = inp.files && inp.files[0];
     if (!file) return;
 
-    var isPdfMime = file.type === 'application/pdf';
-    var isPdfExt = file.name && file.name.toLowerCase().slice(-4) === '.pdf';
-    if (!isPdfMime && !isPdfExt) {
-      showToast('Hanya file berformat PDF (.pdf) yang diperbolehkan.', 'error');
-      inp.value = '';
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Ukuran file PDF melebihi batas maksimal 5 MB.', 'error');
-      inp.value = '';
-      return;
-    }
-
-    var nameEl = document.getElementById('pdf_name_' + fldId);
-    if (nameEl) nameEl.textContent = 'Membaca file...';
-
-    var reader = new FileReader();
-    reader.onload = function (ev) {
-      state.pdfFiles[fldId] = {
-        fileName: file.name,
-        fileSize: file.size,
-        rawFile: file,
-        dataUrl: ev.target.result
-      };
-      var kb = Math.max(1, Math.round(file.size / 1024));
-      if (nameEl) {
-        nameEl.textContent = file.name + ' (' + kb + ' KB) - Siap dikirim';
+    if (pdfFldId) {
+      var isPdfMime = file.type === 'application/pdf';
+      var isPdfExt = file.name && file.name.toLowerCase().slice(-4) === '.pdf';
+      if (!isPdfMime && !isPdfExt) {
+        showToast('Hanya file berformat PDF (.pdf) yang diperbolehkan.', 'error');
+        inp.value = '';
+        return;
       }
-      var clrBtn = document.getElementById('pdf_clear_' + fldId);
-      if (clrBtn) clrBtn.classList.remove('hidden');
-    };
-    reader.onerror = function () {
-      showToast('Gagal membaca file PDF.', 'error');
-      inp.value = '';
-    };
-    reader.readAsDataURL(file);
+
+      var nameEl = document.getElementById('pdf_name_' + pdfFldId);
+      var clrBtn = document.getElementById('pdf_clear_' + pdfFldId);
+      if (nameEl) {
+        nameEl.textContent = file.size > MAX_PDF_BYTES
+          ? ('Mengompresi PDF (' + formatBytesLabel(file.size) + ' -> target <= 1 MB)...')
+          : 'Membaca file PDF...';
+      }
+
+      state.compressingCount++;
+      compressPdfClientSide(file, function (progressText) {
+        if (nameEl) nameEl.textContent = progressText;
+      }).then(function (result) {
+        state.compressingCount = Math.max(0, state.compressingCount - 1);
+        state.pdfFiles[pdfFldId] = {
+          fileName: result.fileName,
+          fileSize: result.finalSize,
+          rawFile: result.rawFile,
+          dataUrl: result.dataUrl
+        };
+        if (nameEl) {
+          nameEl.textContent = result.wasCompressed
+            ? (result.fileName + ' (' + formatBytesLabel(result.originalSize) + ' -> ' + formatBytesLabel(result.finalSize) + ') - Siap dikirim')
+            : (result.fileName + ' (' + formatBytesLabel(result.finalSize) + ') - Siap dikirim');
+        }
+        if (clrBtn) clrBtn.classList.remove('hidden');
+        if (result.wasCompressed) {
+          showToast('PDF dikompresi otomatis menjadi ' + formatBytesLabel(result.finalSize) + '.', 'success');
+        }
+      }).catch(function (err) {
+        state.compressingCount = Math.max(0, state.compressingCount - 1);
+        delete state.pdfFiles[pdfFldId];
+        inp.value = '';
+        if (nameEl) nameEl.textContent = 'Belum ada file PDF dipilih (Maks. 1 MB — dikompresi otomatis jika lebih).';
+        if (clrBtn) clrBtn.classList.add('hidden');
+        showToast((err && err.message) ? err.message : 'Gagal memproses file PDF.', 'error');
+      });
+      return;
+    }
+
+    if (imgFldId) {
+      var isImgMime = /^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '');
+      var isImgExt = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+      if (!isImgMime && !isImgExt) {
+        showToast('Hanya gambar berformat JPG, PNG, atau WEBP yang diperbolehkan.', 'error');
+        inp.value = '';
+        return;
+      }
+
+      var imgNameEl = document.getElementById('img_name_' + imgFldId);
+      var imgPrevEl = document.getElementById('img_preview_' + imgFldId);
+      var imgClrBtn = document.getElementById('img_clear_' + imgFldId);
+      if (imgNameEl) {
+        imgNameEl.textContent = file.size > MAX_IMAGE_BYTES
+          ? ('Mengompresi gambar (' + formatBytesLabel(file.size) + ' -> target <= 300 KB)...')
+          : 'Membaca gambar...';
+      }
+
+      state.compressingCount++;
+      compressImageClientSide(file).then(function (result) {
+        state.compressingCount = Math.max(0, state.compressingCount - 1);
+        state.imageFiles[imgFldId] = {
+          fileName: result.fileName,
+          fileSize: result.finalSize,
+          rawFile: result.rawFile,
+          dataUrl: result.dataUrl
+        };
+        if (imgNameEl) {
+          imgNameEl.textContent = result.wasCompressed
+            ? (result.fileName + ' (' + formatBytesLabel(result.originalSize) + ' -> ' + formatBytesLabel(result.finalSize) + ') - Siap dikirim')
+            : (result.fileName + ' (' + formatBytesLabel(result.finalSize) + ') - Siap dikirim');
+        }
+        if (imgPrevEl) {
+          imgPrevEl.src = result.dataUrl;
+          imgPrevEl.classList.remove('hidden');
+        }
+        if (imgClrBtn) imgClrBtn.classList.remove('hidden');
+        if (result.wasCompressed) {
+          showToast('Gambar dikompresi otomatis menjadi ' + formatBytesLabel(result.finalSize) + '.', 'success');
+        }
+      }).catch(function (err) {
+        state.compressingCount = Math.max(0, state.compressingCount - 1);
+        delete state.imageFiles[imgFldId];
+        inp.value = '';
+        if (imgNameEl) imgNameEl.textContent = 'Belum ada gambar/foto dipilih (Maks. 300 KB — dikompresi otomatis jika lebih).';
+        if (imgPrevEl) {
+          imgPrevEl.src = '';
+          imgPrevEl.classList.add('hidden');
+        }
+        if (imgClrBtn) imgClrBtn.classList.add('hidden');
+        showToast((err && err.message) ? err.message : 'Gagal memproses file gambar.', 'error');
+      });
+    }
   });
 
   // Builder field type change triggers re-render to toggle Opsi vs Placeholder input

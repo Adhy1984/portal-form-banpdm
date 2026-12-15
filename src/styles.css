@@ -2343,6 +2343,9 @@ table.data-table tbody tr:last-child td {
     padding: 7px 8px;
     font-size: 12px;
   }
+  .table-wrap.table-mobile-cards table.data-table tbody td.cell-actions > div > .btn:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .table-wrap.table-mobile-cards table.data-table tbody td[data-label]::before {
     content: attr(data-label);
     font-size: 12px;
@@ -2361,4 +2364,15 @@ table.data-table tbody tr:last-child td {
     border-bottom: none;
     padding: 20px 8px;
   }
+}
+
+.img-upload-preview {
+  display: block;
+  max-width: 150px;
+  max-height: 110px;
+  margin-top: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  object-fit: contain;
+  background: #FFFFFF;
 }
