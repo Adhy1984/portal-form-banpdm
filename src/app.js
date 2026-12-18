@@ -266,6 +266,7 @@
       }
     }
     bgLayer.setAttribute('data-theme', valid ? themeId : 'ntt-sabana');
+    bgLayer.removeAttribute('data-theme-loading');
   }
 
   function applySettingsToUi() {
