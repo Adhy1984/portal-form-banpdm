@@ -255,7 +255,7 @@
     }
   }
 
-  function applyThemeToUi(themeId) {
+  function applyThemeToUi(themeId, keepLoading) {
     var bgLayer = document.getElementById('nttBgLayer');
     if (!bgLayer) return;
     var valid = false;
@@ -266,10 +266,14 @@
       }
     }
     bgLayer.setAttribute('data-theme', valid ? themeId : 'ntt-sabana');
-    bgLayer.removeAttribute('data-theme-loading');
+    if (keepLoading) {
+      bgLayer.setAttribute('data-theme-loading', 'true');
+    } else {
+      bgLayer.removeAttribute('data-theme-loading');
+    }
   }
 
-  function applySettingsToUi() {
+  function applySettingsToUi(keepLoading) {
     var s = appCache.settings || {};
     var title = s.namaInstansi || 'BAN PDM PROVINSI NUSA TENGGARA TIMUR';
     var sub = s.subjudulInstansi || '';
@@ -282,7 +286,7 @@
     renderLogoInto(document.getElementById('loadingLogoContainer'), s.logoData);
     renderLogoInto(document.getElementById('overlayLoadingLogoContainer'), s.logoData);
     document.getElementById('publicFormInstansi').textContent = title;
-    applyThemeToUi(s.temaAktif || 'ntt-sabana');
+    applyThemeToUi(s.temaAktif || 'ntt-sabana', Boolean(keepLoading));
   }
 
   var globalLoadingDepth = 0;
@@ -633,7 +637,7 @@
    * ====================================================================== */
 
   function bootstrap() {
-    applySettingsToUi();
+    applySettingsToUi(hasBackendAvailable());
 
     if (!hasBackendAvailable()) {
       document.getElementById('previewModeBanner').classList.remove('hidden');
@@ -651,7 +655,9 @@
         document.getElementById('loadingView').classList.add('hidden');
         if (res.settings) {
           appCache.settings = res.settings;
-          applySettingsToUi();
+          applySettingsToUi(false);
+        } else {
+          applyThemeToUi((appCache.settings && appCache.settings.temaAktif) || 'ntt-sabana', false);
         }
         if (res.adminUsername) {
           state.adminUsername = res.adminUsername;
@@ -685,6 +691,7 @@
       },
       function (err) {
         document.getElementById('loadingView').classList.add('hidden');
+        applyThemeToUi((appCache.settings && appCache.settings.temaAktif) || 'ntt-sabana', false);
         showToast(err.message, 'error');
       }
     );

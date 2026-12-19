@@ -1,1 +1,3 @@
-# Catatan Revisi (Kosong — Sudah Diterapkan & Disinkronkan ke prd.md)
+# Rencana Revisi
+
+Tidak ada revisi yang menunggu persetujuan atau eksekusi.
