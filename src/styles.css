@@ -53,13 +53,15 @@ body {
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  background: linear-gradient(180deg, #FBF4E6 0%, #FAF0DD 55%, #F6E8D1 100%);
   transition: background 0.45s ease;
 }
 .ntt-bg-layer[data-theme-loading="true"] {
   visibility: hidden;
 }
 
+.ntt-bg-layer[data-theme="ntt-sabana"] {
+  background: linear-gradient(180deg, #FBF4E6 0%, #FAF0DD 55%, #F6E8D1 100%);
+}
 .ntt-bg-layer[data-theme="ntt-komodo"] {
   background: linear-gradient(180deg, #FFF5EC 0%, #FCE6D6 58%, #F6D2BC 100%);
 }

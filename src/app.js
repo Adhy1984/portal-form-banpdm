@@ -114,13 +114,38 @@
     }
   ];
 
+  var THEME_STORAGE_KEY = 'banpdm_tema_aktif';
+
+  function isValidThemeId(themeId) {
+    for (var i = 0; i < NTT_THEMES.length; i++) {
+      if (NTT_THEMES[i].id === themeId) return true;
+    }
+    return false;
+  }
+
+  function readStoredThemeId() {
+    try {
+      var saved = localStorage.getItem(THEME_STORAGE_KEY) || '';
+      return isValidThemeId(saved) ? saved : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function saveStoredThemeId(themeId) {
+    if (!isValidThemeId(themeId)) return;
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, themeId);
+    } catch (e) {}
+  }
+
   // Client-side In-Memory Cache untuk perpindahan menu instan (0 detik)
   var appCache = {
     settings: {
       namaInstansi: 'BAN PDM PROVINSI NUSA TENGGARA TIMUR',
       subjudulInstansi: 'Portal Formulir & Daftar Hadir Digital',
       logoData: '',
-      temaAktif: 'ntt-sabana',
+      temaAktif: readStoredThemeId(),
       googleClientId: ''
     },
     publicForms: null,
@@ -258,14 +283,14 @@
   function applyThemeToUi(themeId, keepLoading) {
     var bgLayer = document.getElementById('nttBgLayer');
     if (!bgLayer) return;
-    var valid = false;
-    for (var i = 0; i < NTT_THEMES.length; i++) {
-      if (NTT_THEMES[i].id === themeId) {
-        valid = true;
-        break;
-      }
+    var valid = isValidThemeId(themeId);
+    if (valid) {
+      bgLayer.setAttribute('data-theme', themeId);
+    } else if (!keepLoading) {
+      bgLayer.setAttribute('data-theme', 'ntt-sabana');
+    } else {
+      bgLayer.removeAttribute('data-theme');
     }
-    bgLayer.setAttribute('data-theme', valid ? themeId : 'ntt-sabana');
     if (keepLoading) {
       bgLayer.setAttribute('data-theme-loading', 'true');
     } else {
@@ -275,6 +300,7 @@
 
   function applySettingsToUi(keepLoading) {
     var s = appCache.settings || {};
+    var keep = Boolean(keepLoading);
     var title = s.namaInstansi || 'BAN PDM PROVINSI NUSA TENGGARA TIMUR';
     var sub = s.subjudulInstansi || '';
     document.getElementById('navBrandTitle').textContent = title;
@@ -286,7 +312,11 @@
     renderLogoInto(document.getElementById('loadingLogoContainer'), s.logoData);
     renderLogoInto(document.getElementById('overlayLoadingLogoContainer'), s.logoData);
     document.getElementById('publicFormInstansi').textContent = title;
-    applyThemeToUi(s.temaAktif || 'ntt-sabana', Boolean(keepLoading));
+    if (!keep && isValidThemeId(s.temaAktif)) {
+      saveStoredThemeId(s.temaAktif);
+    }
+    var resolvedTheme = isValidThemeId(s.temaAktif) ? s.temaAktif : readStoredThemeId();
+    applyThemeToUi(resolvedTheme || (keep ? '' : 'ntt-sabana'), keep);
   }
 
   var globalLoadingDepth = 0;
@@ -637,7 +667,8 @@
    * ====================================================================== */
 
   function bootstrap() {
-    applySettingsToUi(hasBackendAvailable());
+    var hasCachedTheme = Boolean(readStoredThemeId());
+    applySettingsToUi(hasBackendAvailable() && !hasCachedTheme);
 
     if (!hasBackendAvailable()) {
       document.getElementById('previewModeBanner').classList.remove('hidden');
@@ -657,7 +688,7 @@
           appCache.settings = res.settings;
           applySettingsToUi(false);
         } else {
-          applyThemeToUi((appCache.settings && appCache.settings.temaAktif) || 'ntt-sabana', false);
+          applyThemeToUi((appCache.settings && appCache.settings.temaAktif) || readStoredThemeId() || 'ntt-sabana', false);
         }
         if (res.adminUsername) {
           state.adminUsername = res.adminUsername;
@@ -691,7 +722,7 @@
       },
       function (err) {
         document.getElementById('loadingView').classList.add('hidden');
-        applyThemeToUi((appCache.settings && appCache.settings.temaAktif) || 'ntt-sabana', false);
+        applyThemeToUi((appCache.settings && appCache.settings.temaAktif) || readStoredThemeId() || 'ntt-sabana', false);
         showToast(err.message, 'error');
       }
     );

@@ -20,7 +20,22 @@
 <body>
 
   <!-- Background Vektor Cultural NTT (5 Tema Budaya NTT Beranimasi) -->
-  <div class="ntt-bg-layer" id="nttBgLayer" data-theme="ntt-sabana" data-theme-loading="true" aria-hidden="true"></div>
+  <div class="ntt-bg-layer" id="nttBgLayer" data-theme-loading="true" aria-hidden="true"></div>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('banpdm_tema_aktif');
+        var valid = ['ntt-sabana', 'ntt-komodo', 'ntt-kelimutu', 'ntt-malam-waerebo', 'ntt-tenun-laut'];
+        if (saved && valid.indexOf(saved) !== -1) {
+          var bg = document.getElementById('nttBgLayer');
+          if (bg) {
+            bg.setAttribute('data-theme', saved);
+            bg.removeAttribute('data-theme-loading');
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
 
   <!-- Sticky Navigation Bar -->
   <header class="navbar">
