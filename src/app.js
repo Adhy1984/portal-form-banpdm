@@ -918,19 +918,41 @@
 
     var container = document.getElementById('dynamicFieldsContainer');
     var fields = form.kolom || [];
+    container.innerHTML = buildFormFieldsHtml(fields, false);
+
+    // Inisialisasi seluruh kanvas tanda tangan
+    for (var j = 0; j < fields.length; j++) {
+      if (fields[j].tipe === 'signature') {
+        initSignaturePad('sig_' + fields[j].id, fields[j].id);
+      }
+    }
+    startLiveCountdownTicker();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function buildFormFieldsHtml(fields, isPreview) {
+    var list = fields || [];
+    if (!list.length) {
+      return isPreview
+        ? '<div class="empty-state" style="padding:20px;">Formulir ini belum memiliki kolom pertanyaan.</div>'
+        : '';
+    }
+    var prefix = isPreview ? 'prev_fld_' : 'pub_fld_';
+    var grpPrefix = isPreview ? 'prev_grp_' : 'grp_';
+    var disabledAttr = isPreview ? ' disabled' : '';
     var html = '';
 
-    for (var i = 0; i < fields.length; i++) {
-      var col = fields[i];
+    for (var i = 0; i < list.length; i++) {
+      var col = list[i];
       var reqHtml = col.wajib ? '<span class="req-star">*</span>' : '';
-      var inputId = 'pub_fld_' + escHtml(col.id);
+      var inputId = prefix + escHtml(col.id);
       html += '<div class="field-group" data-field-id="' + escHtml(col.id) + '" data-field-type="' + escHtml(col.tipe) + '">';
       html += '<label class="field-label" for="' + inputId + '">' + escHtml(col.label) + reqHtml + '</label>';
 
       if (col.tipe === 'textarea') {
-        html += '<textarea class="input-control" id="' + inputId + '" placeholder="' + escHtml(col.placeholder || '') + '"' + (col.wajib ? ' required' : '') + '></textarea>';
+        html += '<textarea class="input-control" id="' + inputId + '" placeholder="' + escHtml(col.placeholder || '') + '"' + (col.wajib && !isPreview ? ' required' : '') + disabledAttr + '></textarea>';
       } else if (col.tipe === 'select') {
-        html += '<select class="input-control" id="' + inputId + '"' + (col.wajib ? ' required' : '') + '>';
+        html += '<select class="input-control" id="' + inputId + '"' + (col.wajib && !isPreview ? ' required' : '') + disabledAttr + '>';
         html += '<option value="">-- Pilih salah satu --</option>';
         for (var s = 0; s < (col.opsi || []).length; s++) {
           html += '<option value="' + escHtml(col.opsi[s]) + '">' + escHtml(col.opsi[s]) + '</option>';
@@ -941,44 +963,57 @@
         for (var o = 0; o < (col.opsi || []).length; o++) {
           var optText = col.opsi[o];
           html += '<label class="choice-item">' +
-            '<input type="' + escHtml(col.tipe) + '" name="grp_' + escHtml(col.id) + '" value="' + escHtml(optText) + '">' +
+            '<input type="' + escHtml(col.tipe) + '" name="' + grpPrefix + escHtml(col.id) + '" value="' + escHtml(optText) + '"' + disabledAttr + '>' +
             '<span>' + escHtml(optText) + '</span>' +
           '</label>';
         }
         html += '</div>';
       } else if (col.tipe === 'signature') {
-        html += '<div class="sig-box">' +
-          '<canvas class="sig-canvas" id="sig_' + escHtml(col.id) + '"></canvas>' +
-          '<div class="sig-footer">' +
-            '<span>Silakan tanda tangan di kotak putih di atas</span>' +
-            '<button type="button" class="btn btn-ghost btn-sm" data-clear-sig="' + escHtml(col.id) + '">Ulangi</button>' +
-          '</div>' +
-        '</div>';
+        if (isPreview) {
+          html += '<div class="sig-box">' +
+            '<div style="height:110px; display:flex; align-items:center; justify-content:center; color:var(--text-light); font-size:13px; background:#FFFFFF; border-radius:6px;">Area Tanda Tangan Digital</div>' +
+            '<div class="sig-footer"><span>Silakan tanda tangan di kotak putih di atas</span></div>' +
+          '</div>';
+        } else {
+          html += '<div class="sig-box">' +
+            '<canvas class="sig-canvas" id="sig_' + escHtml(col.id) + '"></canvas>' +
+            '<div class="sig-footer">' +
+              '<span>Silakan tanda tangan di kotak putih di atas</span>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-clear-sig="' + escHtml(col.id) + '">Ulangi</button>' +
+            '</div>' +
+          '</div>';
+        }
       } else if (col.tipe === 'pdf') {
         html += '<div class="pdf-upload-box">' +
           '<div style="min-width:0; flex:1;">' +
-            '<div id="pdf_name_' + escHtml(col.id) + '" style="font-size:13px; color:var(--text-muted);">Belum ada file PDF dipilih (Maks. 1 MB — dikompresi otomatis jika lebih).</div>' +
+            '<div' + (isPreview ? '' : ' id="pdf_name_' + escHtml(col.id) + '"') + ' style="font-size:13px; color:var(--text-muted);">Belum ada file PDF dipilih (Maks. 1 MB — dikompresi otomatis jika lebih).</div>' +
           '</div>' +
           '<div style="display:flex; gap:6px; align-items:center;">' +
-            '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">' +
-              'Pilih File PDF' +
-              '<input type="file" accept="application/pdf,.pdf" data-pdf-field="' + escHtml(col.id) + '" style="display:none;">' +
-            '</label>' +
-            '<button type="button" class="btn btn-ghost btn-sm hidden" id="pdf_clear_' + escHtml(col.id) + '" data-clear-pdf="' + escHtml(col.id) + '">Hapus</button>' +
+            (isPreview
+              ? '<button type="button" class="btn btn-secondary btn-sm" disabled>Pilih File PDF</button>'
+              : '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">' +
+                  'Pilih File PDF' +
+                  '<input type="file" accept="application/pdf,.pdf" data-pdf-field="' + escHtml(col.id) + '" style="display:none;">' +
+                '</label>' +
+                '<button type="button" class="btn btn-ghost btn-sm hidden" id="pdf_clear_' + escHtml(col.id) + '" data-clear-pdf="' + escHtml(col.id) + '">Hapus</button>'
+            ) +
           '</div>' +
         '</div>';
       } else if (col.tipe === 'image') {
         html += '<div class="pdf-upload-box">' +
           '<div style="min-width:0; flex:1;">' +
-            '<div id="img_name_' + escHtml(col.id) + '" style="font-size:13px; color:var(--text-muted);">Belum ada gambar/foto dipilih (Maks. 300 KB — dikompresi otomatis jika lebih).</div>' +
-            '<img id="img_preview_' + escHtml(col.id) + '" class="img-upload-preview hidden" src="" alt="Pratinjau Gambar">' +
+            '<div' + (isPreview ? '' : ' id="img_name_' + escHtml(col.id) + '"') + ' style="font-size:13px; color:var(--text-muted);">Belum ada gambar/foto dipilih (Maks. 300 KB — dikompresi otomatis jika lebih).</div>' +
+            (isPreview ? '' : '<img id="img_preview_' + escHtml(col.id) + '" class="img-upload-preview hidden" src="" alt="Pratinjau Gambar">') +
           '</div>' +
           '<div style="display:flex; gap:6px; align-items:center;">' +
-            '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">' +
-              'Pilih Gambar / Foto' +
-              '<input type="file" accept="image/jpeg,image/png,image/webp" data-img-field="' + escHtml(col.id) + '" style="display:none;">' +
-            '</label>' +
-            '<button type="button" class="btn btn-ghost btn-sm hidden" id="img_clear_' + escHtml(col.id) + '" data-clear-img="' + escHtml(col.id) + '">Hapus</button>' +
+            (isPreview
+              ? '<button type="button" class="btn btn-secondary btn-sm" disabled>Pilih Gambar / Foto</button>'
+              : '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">' +
+                  'Pilih Gambar / Foto' +
+                  '<input type="file" accept="image/jpeg,image/png,image/webp" data-img-field="' + escHtml(col.id) + '" style="display:none;">' +
+                '</label>' +
+                '<button type="button" class="btn btn-ghost btn-sm hidden" id="img_clear_' + escHtml(col.id) + '" data-clear-img="' + escHtml(col.id) + '">Hapus</button>'
+            ) +
           '</div>' +
         '</div>';
       } else {
@@ -986,22 +1021,13 @@
         if (col.tipe === 'number' || col.tipe === 'date' || col.tipe === 'email' || col.tipe === 'tel') {
           htmlType = col.tipe;
         }
-        html += '<input type="' + htmlType + '" class="input-control" id="' + inputId + '" placeholder="' + escHtml(col.placeholder || '') + '"' + (col.wajib ? ' required' : '') + '>';
+        html += '<input type="' + htmlType + '" class="input-control" id="' + inputId + '" placeholder="' + escHtml(col.placeholder || '') + '"' + (col.wajib && !isPreview ? ' required' : '') + disabledAttr + '>';
       }
 
       html += '</div>';
     }
 
-    container.innerHTML = html;
-
-    // Inisialisasi seluruh kanvas tanda tangan
-    for (var j = 0; j < fields.length; j++) {
-      if (fields[j].tipe === 'signature') {
-        initSignaturePad('sig_' + fields[j].id, fields[j].id);
-      }
-    }
-    startLiveCountdownTicker();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return html;
   }
 
   function initSignaturePad(canvasId, fieldId) {
@@ -1861,6 +1887,7 @@
           '<td data-label="Respon"><strong>' + (f.totalRespon || 0) + '</strong> data</td>' +
           '<td data-label="Status"><span class="badge ' + badgeClass + '">' + escHtml(f.status) + '</span></td>' +
           '<td class="cell-actions"><div style="display:flex; flex-wrap:wrap; gap:6px;">' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-form-action="view" data-id="' + escHtml(f.formId) + '">View Formulir</button>' +
             '<button type="button" class="btn btn-secondary btn-sm" data-form-action="share" data-id="' + escHtml(f.formId) + '">QR &amp; Link</button>' +
             '<button type="button" class="btn btn-secondary btn-sm" data-form-action="edit" data-id="' + escHtml(f.formId) + '">Edit Kolom</button>' +
             '<button type="button" class="btn btn-secondary btn-sm" data-form-action="rekap" data-id="' + escHtml(f.formId) + '">Rekap</button>' +
@@ -2302,13 +2329,53 @@
    * SHARE MODAL (QR CODE & COPY LINK)
    * ====================================================================== */
 
-  function openShareModal(form) {
-    state.activeShareForm = form;
+  function buildFormShareUrl(form) {
     var baseUrl = hasGasBackend()
       ? (SERVER_WEBAPP_URL || window.location.href.split('?')[0])
       : (window.location.origin + window.location.pathname);
     var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
-    var formUrl = baseUrl + sep + 'form=' + encodeURIComponent(form.formId);
+    return baseUrl + sep + 'form=' + encodeURIComponent(form.formId);
+  }
+
+  function openFormPreviewModal(form) {
+    var s = appCache.settings || {};
+    var isActive = form.status === 'Aktif';
+    var badgeEl = document.getElementById('previewFormStatusBadge');
+    badgeEl.textContent = form.status || 'Nonaktif';
+    badgeEl.className = 'badge ' + (isActive ? 'badge-success' : 'badge-muted');
+
+    renderLogoInto(document.getElementById('previewFormLogo'), s.logoData);
+    document.getElementById('previewFormInstansi').textContent = s.namaInstansi || 'BAN PDM PROVINSI NUSA TENGGARA TIMUR';
+    document.getElementById('previewFormTitle').textContent = form.judul || '';
+    document.getElementById('previewFormCategory').textContent = form.kategori || 'Lainnya';
+    document.getElementById('previewFormIdLabel').textContent = form.formId || '';
+    document.getElementById('previewFormDesc').textContent = form.deskripsi || '';
+
+    var timerWrap = document.getElementById('previewFormTimerInfo');
+    if (form.batasWaktu) {
+      document.getElementById('previewFormDeadlineLabel').textContent = 'Tutup otomatis: ' + formatReadableDeadline(form.batasWaktu);
+      timerWrap.classList.remove('hidden');
+    } else {
+      timerWrap.classList.add('hidden');
+    }
+
+    document.getElementById('previewFieldsContainer').innerHTML = buildFormFieldsHtml(form.kolom || [], true);
+
+    var openTabBtn = document.getElementById('btnOpenPublicFormTab');
+    if (isActive) {
+      openTabBtn.href = buildFormShareUrl(form);
+      openTabBtn.classList.remove('hidden');
+    } else {
+      openTabBtn.href = '#';
+      openTabBtn.classList.add('hidden');
+    }
+
+    openModal('formPreviewModal');
+  }
+
+  function openShareModal(form) {
+    state.activeShareForm = form;
+    var formUrl = buildFormShareUrl(form);
 
     document.getElementById('shareFormTitle').textContent = form.judul;
     document.getElementById('shareFormIdLabel').textContent = form.formId + ' (' + form.kategori + ')';
@@ -3157,7 +3224,9 @@
       var action = formActionBtn.getAttribute('data-form-action');
       var id = formActionBtn.getAttribute('data-id');
       var formObj = findAdminFormById(id);
-      if (action === 'edit' && formObj) {
+      if (action === 'view' && formObj) {
+        openFormPreviewModal(formObj);
+      } else if (action === 'edit' && formObj) {
         openFormBuilder(formObj);
       } else if (action === 'share' && formObj) {
         openShareModal(formObj);

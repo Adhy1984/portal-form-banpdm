@@ -662,6 +662,44 @@
     </div>
   </div>
 
+  <!-- MODAL: PRATINJAU / VIEW FORMULIR (AKSES ADMIN & USER) -->
+  <div class="modal-backdrop" id="formPreviewModal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h3 class="modal-title">Pratinjau Formulir</h3>
+          <span class="badge badge-muted" id="previewFormStatusBadge">Aktif</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="formPreviewModal">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-identity-header">
+          <div class="form-identity-logo" id="previewFormLogo"></div>
+          <div>
+            <div style="font-size:12px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:0.06em;" id="previewFormInstansi">BAN PDM</div>
+            <h2 class="page-title" id="previewFormTitle" style="font-size:20px;">Judul Formulir</h2>
+            <div style="margin-top:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="badge badge-navy" id="previewFormCategory">Kategori</span>
+              <span style="font-size:12px; color:var(--text-muted);" id="previewFormIdLabel">FRM-...</span>
+            </div>
+          </div>
+        </div>
+        <p id="previewFormDesc" class="page-desc" style="margin-bottom:16px; white-space:pre-line;"></p>
+        <div id="previewFormTimerInfo" class="form-timer-banner hidden" style="margin-bottom:16px;">
+          <div>
+            <div style="font-size:12.5px; font-weight:700; color:var(--primary);">Batas Waktu Pengisian</div>
+            <div id="previewFormDeadlineLabel" style="font-size:12px; color:var(--text-muted); margin-top:2px;">-</div>
+          </div>
+        </div>
+        <div id="previewFieldsContainer"></div>
+      </div>
+      <div class="modal-footer">
+        <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary hidden" id="btnOpenPublicFormTab">Buka Link Publik</a>
+        <button type="button" class="btn btn-secondary" data-close-modal="formPreviewModal">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: PRATINJAU TANDA TANGAN -->
   <div class="modal-backdrop" id="sigPreviewModal">
     <div class="modal-panel modal-sm">
